@@ -28,6 +28,7 @@ import { createMediaProviderConfigRoute } from './routes/media-provider-configs'
 import { createSignaturesRoute } from './routes/signatures';
 import { createApprovedAppsRoute } from './routes/approved-apps';
 import { createOrgPortabilityReadRoute } from './routes/org-portability-read';
+import { createStockMediaRoute } from './routes/stock-media';
 import { createApiKeyRoute } from './routes/api-keys';
 import { createAnnouncementsRoute } from './routes/announcements';
 import { createDesignRoute } from './routes/designs';
@@ -46,6 +47,7 @@ import { NotificationService } from './services/notification-service';
 import { AuthService } from './services/auth-service';
 import { OrganizationService } from './services/organization-service';
 import { WebhookDispatchService } from './services/webhook-dispatch-service';
+import { StockMediaService } from './services/stock-media-service';
 
 export interface AppDependencies {
   db?: LocalDbClient;
@@ -53,6 +55,7 @@ export interface AppDependencies {
   encryptionKey?: string;
   notificationService?: NotificationService;
   webhookDispatcher?: WebhookDispatchService;
+  stockMediaService?: StockMediaService;
 }
 
 export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
@@ -90,6 +93,7 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createSignaturesRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createApprovedAppsRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createOrgPortabilityReadRoute({ db, jwtSecret: deps.jwtSecret }));
+  app.route('/', createStockMediaRoute({ db, jwtSecret: deps.jwtSecret, service: deps.stockMediaService }));
   app.route('/', createApiKeyRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createAnnouncementsRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignRoute({ db, jwtSecret: deps.jwtSecret }));
