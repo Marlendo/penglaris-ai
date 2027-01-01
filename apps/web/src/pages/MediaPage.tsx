@@ -70,6 +70,12 @@ export function MediaPage() {
           >
             Jelajahi stok
           </Link>
+          <Link
+            to="/media/ai-designer"
+            className="inline-flex min-h-11 items-center rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink-muted hover:bg-hover hover:text-ink"
+          >
+            Katalog studio
+          </Link>
           <Button onClick={focusUpload}>Unggah berkas</Button>
         </div>
       </header>
