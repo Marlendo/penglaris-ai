@@ -10,6 +10,10 @@ import {
   type UpdatePostInput,
 } from '../api/posts';
 import { PostForm } from '../components/posts/PostForm';
+import {
+  PostCommentsSection,
+  PostPerformanceSection,
+} from '../components/posts/PostEngagementSections';
 import { Badge, LinkButton } from '../components/ui/button';
 import { Button } from '../components/ui/form/button';
 import { PageSkeleton } from '../components/States';
@@ -278,6 +282,9 @@ export function PostDetailPage() {
               />
             </section>
           )}
+
+          <PostPerformanceSection postId={id || ''} />
+          <PostCommentsSection postId={id || ''} />
 
           {confirmDelete && (
             <div

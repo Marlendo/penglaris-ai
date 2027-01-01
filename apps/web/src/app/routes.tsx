@@ -6,6 +6,7 @@ import { HomePage } from '../pages/HomePage';
 import { AboutPage } from '../pages/AboutPage';
 import { SharePage } from '../pages/SharePage';
 import { DashboardPage } from '../pages/DashboardPage';
+import { AnalyticsPage } from '../pages/AnalyticsPage';
 import { OrganizationsPage } from '../pages/OrganizationsPage';
 import { ChannelsPage } from '../pages/ChannelsPage';
 import { MediaPage } from '../pages/MediaPage';
@@ -54,6 +55,7 @@ export const routeObjects: RouteObject[] = [
     errorElement: <RouteErrorState />,
     children: [
       { path: 'dashboard', element: <DashboardPage /> },
+      { path: 'analytics', element: <AnalyticsPage /> },
       { path: 'posts', element: <PostsPage /> },
       { path: 'posts/post/:id', element: <PostDetailPage /> },
       { path: 'media', element: <MediaPage /> },
