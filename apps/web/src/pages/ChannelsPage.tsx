@@ -27,6 +27,7 @@ import { Select } from '../components/ui/form/select';
 import { PageSkeleton } from '../components/States';
 import { TumblrConnectCard } from '../components/channels/TumblrConnectCard';
 import { OAuth2ConnectCard } from '../components/channels/OAuth2ConnectCard';
+import { DevToChannelCard } from '../components/channels/DevToChannelCard';
 
 function GeneralError({
   message,
@@ -448,6 +449,13 @@ export function ChannelsPage() {
             metadata={configQuery.metadata}
             channels={integrationsQuery.channels}
             onFocusConfigForm={focusConfigForm}
+          />
+          <DevToChannelCard
+            status={integrationsQuery.status}
+            error={integrationsQuery.error?.message || null}
+            onRetry={integrationsQuery.retry}
+            channels={integrationsQuery.channels}
+            onFocusAddChannel={focusForm}
           />
           {integrationsQuery.status === 'loading' && <PageSkeleton />}
           {integrationsQuery.status === 'error' && (

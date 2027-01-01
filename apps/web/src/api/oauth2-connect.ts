@@ -1,6 +1,6 @@
 import { ApiError, apiRequest } from './client';
 import type { ChannelConfigMetadata } from './channel-configs';
-import type { IntegrationDisplay } from './integrations';
+import { findIntegrationByProvider, type IntegrationDisplay } from './integrations';
 
 /** Hanya provider host-tetap yang terdaftar di BE (tanpa handler provider lain). */
 export const OAUTH2_PROVIDER_IDS = ['tumblr', 'kick', 'reddit'] as const;
@@ -109,7 +109,7 @@ export function findOAuth2ConnectedChannel(
   channels: readonly IntegrationDisplay[],
   providerId: OAuth2ProviderId,
 ): IntegrationDisplay | null {
-  return channels.find((channel) => channel.providerIdentifier === providerId) ?? null;
+  return findIntegrationByProvider(channels, providerId);
 }
 
 /** Hanya menerima URL https dari BE, bukan URL karangan FE. */

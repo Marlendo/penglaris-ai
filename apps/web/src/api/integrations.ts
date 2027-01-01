@@ -137,6 +137,14 @@ export function makeInternalId(name: string, randomSuffix?: string): string {
   return `${slug || 'channel'}-${suffix}`.slice(0, 128);
 }
 
+/** Status terhubung murni dari metadata integrations 4c (tanpa indikator karangan). */
+export function findIntegrationByProvider(
+  channels: readonly IntegrationDisplay[],
+  providerIdentifier: string,
+): IntegrationDisplay | null {
+  return channels.find((channel) => channel.providerIdentifier === providerIdentifier) ?? null;
+}
+
 export interface CreateChannelFormValues {
   name: string;
   providerIdentifier: string;
