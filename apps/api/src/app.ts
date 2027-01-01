@@ -27,6 +27,7 @@ import { createMediaDefaultsRoute } from './routes/media-defaults';
 import { createMediaProviderConfigRoute } from './routes/media-provider-configs';
 import { createSignaturesRoute } from './routes/signatures';
 import { createApprovedAppsRoute } from './routes/approved-apps';
+import { createOrgPortabilityReadRoute } from './routes/org-portability-read';
 import { createApiKeyRoute } from './routes/api-keys';
 import { createAnnouncementsRoute } from './routes/announcements';
 import { createDesignRoute } from './routes/designs';
@@ -88,6 +89,7 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   }));
   app.route('/', createSignaturesRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createApprovedAppsRoute({ db, jwtSecret: deps.jwtSecret }));
+  app.route('/', createOrgPortabilityReadRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createApiKeyRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createAnnouncementsRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignRoute({ db, jwtSecret: deps.jwtSecret }));
