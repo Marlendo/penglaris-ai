@@ -122,16 +122,16 @@ function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function formatMetric(value: number, format: MetricFormat): string {
+export function formatMetric(value: number, format: MetricFormat): string {
   const formatted = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(value);
   return format === 'percent' ? `${formatted}%` : formatted;
 }
 
-function knownFormat(value: unknown): MetricFormat {
+export function knownFormat(value: unknown): MetricFormat {
   return value === 'percent' || value === 'currency' || value === 'time' ? value : 'number';
 }
 
-function labelOf(metric: string, backendLabel: unknown): string {
+export function labelOf(metric: string, backendLabel: unknown): string {
   if (typeof backendLabel === 'string' && backendLabel) {
     return METRIC_LABEL_ID[metric] || backendLabel;
   }

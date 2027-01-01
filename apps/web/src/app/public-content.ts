@@ -37,7 +37,7 @@ export interface ShareCopy {
   description: string;
 }
 
-/** Copy jujur untuk halaman share sebelum endpoint publik tersedia di BE baru. */
+/** Copy jujur untuk keadaan tautan tidak ditemukan/kedaluwarsa (404 publik). */
 export const SHARE_COPY: Record<ShareKind, ShareCopy> = {
   analytics: {
     eyebrow: 'Tautan bersama',
