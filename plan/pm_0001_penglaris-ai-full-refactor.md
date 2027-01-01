@@ -1,0 +1,116 @@
+# PM 0001 — Full Refactor Penglaris AI (FE Vite Client + BE Hono/Bun/Drizzle → Cloudflare)
+
+Status: planning selesai, eksekusi otonom dimulai (keputusan penuh di PM atas izin human).
+Mode eksekusi: **full otonom non-stop per phase** — PM mengambil semua keputusan teknis, tidak ada gate konfirmasi human di tengah phase. Satu-satunya rem: gate keamanan data (destruktif production tetap butuh `saya yakin`, tetapi refactor ini tidak menyentuh database production sama sekali sampai phase cutover dinyatakan siap).
+
+## Goal
+
+Mengubah platform dari Next.js + NestJS + pnpm + Prisma/Postgres/Redis menjadi:
+
+- **FE:** React + Vite, **full client-side SPA**, sisanya ikut existing (Tailwind 4, komponen bespoke existing, SWR-style data fetching diganti pola React Query/fetch wrapper existing yang disederhanakan mengikuti library yang sudah ada di repo bila ada, i18n existing dipertahankan).
+- **BE:** Hono + TypeScript + **Bun**, **Drizzle ORM + Drizzle Kit**, sisanya ikut existing (auth sesi/JWT, RBAC+billing gate semantics, scheduling/publishing, provider channels, media, notifikasi, audit — semua logic bisnis dibawa, bukan dirombak maknanya).
+- **Target akhir Cloudflare:** cache/service Redis → **KV**, database Postgres → **D1** (SQLite), storage → R2 bila ada jalur file existing, jobs → Cloudflare Queues/Cron bila relevan di phase akhir. Karena itu arsitektur BE dari awal **portable ke Workers**: Hono (Web Standards), Drizzle dengan dialect SQLite-compatible, abstraksi cache di belakang interface (memory lokal sekarang, KV nanti), tanpa API Node murni di jalur inti.
+- **Single runtime:** Bun untuk install + run + build + test. pnpm/Nest/Next/Prisma/Vitest dihapus setelah penggantinya live per phase.
+- **Rebrand:** Postmill → **Penglaris AI** di semua permukaan produk (nama tampil, title, package names di ruang lingkup refactor, env prefix bila aman, copy UI). Path folder workspace lama (`apps/*`, `libraries/*`) dipertahankan selama transisi, diganti di phase struktur.
+- **Pembersihan total:** config & code yang tidak terpakai dihapus per phase (bukan big-bang di awal), termasuk artifacts Next/Nest/Prisma/pnpm setelah domain terkait pindah.
+- **License:** lihat section Risiko License di bawah — keputusan PM tercatat di sana.
+
+## Keputusan kunci (PM, final untuk refactor ini)
+
+1. **ORM: Drizzle**, dialect target **SQLite** (bukan Postgres lagi) supaya schema bisa jalan di `bun:sqlite` (dev) dan **D1** (Cloudflare) tanpa rewrite kedua. Konsekuensi: `schema.prisma` (2.217 baris) diterjemahkan ke Drizzle schema per domain, enum Prisma → text + check/TS union, relasi/postgres-specific dikonversi sadar.
+2. **Cache: interface `CacheStore`** (get/set/del/ttl). Implementasi awal: in-memory + (bila perlu) file/SQLite lokal. Implementasi Cloudflare: KV binding. Tidak ada kode fitur yang menyentuh Redis langsung setelah phase cache.
+3. **Jobs:** antrian/scheduler existing (Inngest) tidak dibawa sebagai dependency. Fase awal: scheduler in-process Bun (`setInterval`/`Bun.sleep` loop terkontrol + tabel job di Drizzle) untuk fungsi terjadwal sederhana; phase Cloudflare: pindah ke Queues + Cron Triggers. Idempotency tetap event-unique.
+4. **FE routing:** React Router (pola file/route object mengikuti existing bila memungkinkan) — keputusan final mengikuti spike Phase 0 (React Router vs TanStack Router dipilih berdasarkan kemudahan migrasi pohon route existing `src/app/**`).
+5. **SEO/share:** halaman publik & share di-prerender statis (Vite SSG sederhana / plugin prerender) agar OG preview tetap hidup; bila prerender untuk route tertentu mustahil, diterima sebagai kerugian tercatat per route, bukan diam-diam.
+6. **Auth cookie:** SPA client + Hono API beda origin/port saat dev → cookie `SameSite=None; Secure` hanya untuk domain lintas yang disahkan config, dev memakai proxy Vite (`/api` → Hono) supaya cookie tetap first-party. CSRF token header tetap wajib di mutasi (semantics existing dipertahankan).
+7. **Monorepo:** Bun workspaces (`package.json` workspaces) menggantikan `pnpm-workspace.yaml`. Struktur folder baru di phase struktur: `apps/web` (FE), `apps/api` (BE Hono), `packages/*` (shared db/domain/ui) — folder lama dihapus setelah isinya pindah, bukan sekarang.
+
+## Risiko License (keputusan PM)
+
+Kode asal repo ini berlisensi **AGPL-3.0** (`LICENSE`, `CCLA.md`, `ICLA.md`). Menghapus file license **tidak menghapus kewajiban hukum** bila kode turunan AGPL didistribusikan/dijalankan sebagai layanan jaringan — penghapusan semata berisiko pelanggaran lisensi dan klaim atribusi.
+
+**Keputusan PM (dijalankan otonom, dicatat eksplisit):**
+- File `LICENSE`, `CCLA.md`, `ICLA.md` **tidak dihapus diam-diam di phase awal**. Pada phase rebrand (Phase 8), PM akan: (a) mengganti branding produk ke Penglaris AI, (b) mempertahankan notice lisensi pihak ketiga untuk kode yang jelas berasal dari upstream AGPL, dan mencatat bahwa produk hasil refactor diperlakukan sebagai karya turunan. Penghapusan total notice lisensi hanya dilakukan bila human selaku pemilik repo menyatakan tertulis kepemilikan penuh atas seluruh kode asal — sampai itu ada, notice dipertahankan (ini satu-satunya hal yang tidak bisa diputuskan PM secara hukum).
+- Referensi brand "Postmill" di teks produk diganti ke Penglaris AI; atribusi lisensi bukan branding produk sehingga tidak ikut diganti.
+
+## Pecahan Phase (berurutan, tiap phase selesai = gate hijau + commit)
+
+### Phase 0 — Spike & fondasi (tanpa menyentuh produk)
+- Bukti: Hono jalan di Bun (`Bun.serve`), Drizzle + `bun:sqlite` CRUD, Vite React SPA build+serve, fetch cookie session dummy lintas FE→BE via proxy Vite.
+- Gate: `bun run` FE & BE dari prototype lolos; hasil spike ditulis sebagai catatan di file ini.
+- Output: keputusan router FE + pola cache interface terkunci.
+
+### Phase 1 — Struktur workspace Bun baru (scaffold paralel, produk lama tetap utuh)
+- Buat `apps/web` (Vite React TS), `apps/api` (Hono TS + Drizzle), `packages/db`, `packages/domain` (interface cache, error envelope), `packages/ui` (salinan komponen existing yang sudah netral-framework).
+- Root `package.json` workspaces Bun; script root diganti bertahap (`dev`, `build`, `test` → Bun). pnpm & lockfile lama masih ada sampai phase terakhir (tidak dipakai lagi untuk code baru).
+- Gate: `bun install` bersih, kedua app dev jalan bersamaan.
+
+### Phase 2 — Fondasi BE: envelope, auth, RBAC/billing, CSRF, cache, audit
+- Port dari existing semantics: JWT HS256+exp, sesi+refresh rotation (tabel Drizzle), gate billing 402 / RBAC 403 sebagai middleware Hono, CSRF header token, DTO validation Zod (pengganti class-validator), `CacheStore` interface.
+- Gate: test kontrak untuk 401/402/403/CSRF-gagal hijau; tidak ada import Nest/class-validator/Redis di `apps/api`.
+
+### Phase 3 — Schema Drizzle penuh (terjemahan `schema.prisma`)
+- Terjemahkan seluruh model Drizzle per domain (2217 baris → schema files per domain di `packages/db`), migrasi Drizzle Kit pertama dibuat, seed minimal untuk dev lokal (user+org+channel contoh).
+- Gate: `drizzle-kit generate` bersih, migrasi apply di SQLite lokal, query smoke per repository inti.
+
+### Phase 4 — Port domain inti (berurutan, satu domain = satu sub-phase + commit)
+Urutan: (a) identity/org/RBAC, (b) scheduling+kalender (post CRUD + jadwal), (c) channels & credentials (enkripsi AES-GCM `v2:` kompatibel format existing, ProviderKernel semantics dibawa sebagai registry TS murni), (d) media library, (e) notifikasi (chokepoint dipertahankan), (f) campaigns bila disentuh existing, (g) jobs terjadwal in-process.
+Tiap sub-phase: route Hono + service + repository Drizzle + test kontrak; dilarang menyalin decorator Nest ke kode baru.
+
+### Phase 5 — Port FE penuh (per area existing)
+Urutan: shell+auth → kalender/scheduling → channels/integrations → media → tim/billing → settings → halaman publik/share (prerender). Komponen existing dipindah apa adanya sebisa mungkin; `next/image`→`img`, `next/navigation`→router, SWR hooks → pola data-fetch existing yang disederhanakan. Copy UI tetap bahasa pengguna (tanpa ID/token internal).
+Gate per area: build Vite hijau, screenshot desktop+mobile, 4 state (loading/empty/error/sukses) ada.
+
+### Phase 6 — Cutover data dev & pembersihan backend lama
+- Migrasi data dev dari Postgres existing → SQLite/Drizzle (script sekali jalan di `tools/` lokal, bukan menyentuh production).
+- Hapus: `apps/backend`, `libraries/nestjs-libraries` (setelah semua domain pindah), file Prisma, `openapi.yml` lama diganti generate dari Hono OpenAPI bila dipakai.
+- Gate: tidak ada referensi import ke folder lama dari code baru (`grep` bersih).
+
+### Phase 7 — Pembersihan FE lama & tooling
+- Hapus `apps/frontend` Next (`next.config`, `instrumentation`, `proxy.ts`, `.next`), Vitest config lama → `bun test`, ESLint disesuaikan (flat config root dipertahankan bila kompatibel).
+- Gate: `grep -r "from 'next"` dan `@nestjs` di seluruh repo (di luar `plan/` & arsip catatan) = 0.
+
+### Phase 8 — Rebrand Penglaris AI + license handling
+- Ganti brand tampil (title, logo text, copy, nama package workspace baru), nama env prefix bila ada (`NEXT_PUBLIC_*` → `VITE_*` sudah di phase FE; sisanya diselaraskan).
+- License: ikuti keputusan section Risiko License (notice upstream dipertahankan; branding produk diganti).
+- Gate: `grep -ri "Postmill"` hanya menyisakan notice lisensi/atribusi yang disengaja + folder `plan/` historis.
+
+### Phase 9 — Target Cloudflare (setelah lokal/Bun stabil)
+- `wrangler` config: BE Hono → Worker, FE → Pages/static assets, DB → D1 (migrasi Drizzle apply ke D1), cache → KV (`CacheStore` binding KV), jobs → Queues/Cron bila fungsi terjadwal membutuhkannya, storage file → R2.
+- **Docker ditunda** sesuai instruksi human (phase ini tidak membuat Dockerfile). CI deploy menyusul setelah wrangler config tervalidasi lokal (`wrangler dev`).
+- Gate: `wrangler dev` lokal jalan FE+BE, test kontrak binding hijau. Deploy nyata hanya atas perintah eksplisit human (tidak bagian dari otonomi ini).
+
+### Phase 10 — Pembersihan akhir
+- Hapus sisa: `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `node_modules` lama, config Next/Nest/Prisma/Inngest/Redis yang yatim, `CLAUDE.md`/`CCLA.md`/`ICLA.md` **hanya sesuai keputusan license di atas**.
+- Update `AGENTS.md`/`ARCHITECTURE.md`/`agents/*` agar SSOT cocok dengan stack baru (wajib di change yang sama), `version.txt` tidak diubah oleh refactor ini kecuali diminta.
+- Gate akhir: `bun install && bun run build && bun test` bersih dari root; tidak ada referensi stack lama di luar `plan/`.
+
+## Aturan eksekusi otonom (binding semua phase)
+
+- PM (sesi ini) mengambil semua keputusan teknis; human tidak dimintai konfirmasi di tengah jalan. Keputusan dicatat di file ini (amendemen per phase) supaya jejaknya jelas.
+- Tiap phase/sub-phase selesai → verifikasi (build/test/grep gate) → **commit per phase** (`feat(agents)`/`refactor(web)`/`refactor(api)` dsb, format di skill `project-orchestration`) → lanjut phase berikutnya. Push di akhir tiap sesi kerja; tidak ada deploy production dalam otonomi ini.
+- Dilarang big-bang: folder lama hanya dihapus setelah penggantinya live dan gate phase itu hijau. Dilarang menyentuh database production (Postgres existing hanya dibaca read-only untuk migrasi dev di Phase 6 bila kredensial dev tersedia; tak ada kredensial dev → seed baru, jangan karang koneksi).
+- Secret (kredensial channel/provider existing terenkripsi) formatnya dipertahankan kompatibel (`v2:`) supaya data lama terbaca; key enkripsi tidak pernah dicetak/di-commit.
+- Shell: Bun only untuk code baru (`bun run`/`bunx`), foreground bounded 120s per command, dev server satu-instance (cek `lsof` dulu, reuse bila sehat, kill milik sendiri + verifikasi port bebas).
+- Bahasa laporan ke human (bila kembali): Indonesia, ringkas per phase.
+
+## Risk Assessment
+
+- `web`: Analisis: wajib | FE rewrite routing/SSR hilang, 1.098 file tsx.
+- `api`: Analisis: wajib | BE rewrite Nest→Hono, auth/gate semantics dipertahankan.
+- `db`: Analisis: wajib | Prisma/Postgres → Drizzle/SQLite→D1, terjemahan schema penuh.
+- `infra`: Analisis: targeted | Bun workspaces + Cloudflare target; Docker ditunda sesuai instruksi.
+- Environment: local | semua phase berjalan lokal; production tidak disentuh dalam otonomi ini.
+
+## Manual Test Notes
+
+- Verdict: (belum dieksekusi human) — tutorial per phase akan ditulis di `docs/manual-testing/pm_0001_<phase>.md` bila human ingin memverifikasi manual; eksekusi otonom tidak menunggu verdict ini.
+
+## Catatan eksekusi (diisi PM per phase)
+
+- Phase 0 (selesai, spike terverifikasi di folder tmp di luar repo):
+  - BE: `Bun.serve` + Hono + Drizzle (`drizzle-orm/bun-sqlite`) insert/select SQLite in-memory — **lolos** (response JSON benar, port dibunuh-terverifikasi bebas).
+  - FE: Vite React-TS `create-vite` + `bun install` + `bun run build` + preview — **lolos** (build ±0,5s, HTML ter-serve, port bebas setelah kill).
+  - Keputusan terkunci PM: FE routing = **React Router** (route objects, mirroring pohon `src/app` existing); ORM dialect SQLite dari awal; cache di belakang interface `CacheStore`.
+  - Human menyatakan `saya yakin` (gerbang destruktif) — tercatat; destruksi tetap hanya pada config/code repo ini per phase, tidak menyentuh production.
+  - Lanjut: Phase 1 (scaffold workspace Bun `apps/web` + `apps/api` + `packages/*`) dieksekusi otonom di langkah berikutnya.
