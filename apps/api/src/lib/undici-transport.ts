@@ -1,6 +1,7 @@
 import net from 'node:net';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isBlockedIp } from './webhook-url';
+import { blocked } from './safe-fetch-errors';
 import type { ResolveImpl, SafeFetchIpFamily } from './safe-fetch';
 
 /**
@@ -53,17 +54,24 @@ const BLOCKED_LOOKUP_ERROR = () => new Error('Blocked address');
  * Bun `net.connect` memanggil lookup dengan `{ hints, all: true }` dan
  * mengharapkan bentuk array `[{ address, family }]`.
  */
-export function createPinnedLookup(options: UndiciTransportOptions): ConnectLookup {
+export function createPinnedLookup(
+  options: UndiciTransportOptions,
+  onBlocked?: () => void,
+): ConnectLookup {
   const resolver = options.resolveImpl ?? defaultResolveImpl;
   const env = options.env;
   const configuredFamily = options.ipFamily;
+  const reject = (callback: Parameters<ConnectLookup>[2]) => {
+    onBlocked?.();
+    callback(BLOCKED_LOOKUP_ERROR(), []);
+  };
 
   return (hostname, socketOptions, callback) => {
     const requested = socketOptions.family ?? configuredFamily;
     if (net.isIP(hostname)) {
       const family = net.isIP(hostname);
       if (!family || isBlockedIp(hostname, env) || (requested && family !== requested)) {
-        callback(BLOCKED_LOOKUP_ERROR(), []);
+        reject(callback);
         return;
       }
       callback(null, [{ address: hostname, family }]);
@@ -76,24 +84,27 @@ export function createPinnedLookup(options: UndiciTransportOptions): ConnectLook
       }))
       .then((records) => {
         if (!Array.isArray(records) || records.length === 0) {
-          callback(BLOCKED_LOOKUP_ERROR(), []);
+          reject(callback);
           return;
         }
         const cleaned: Array<{ address: string; family: number }> = [];
         for (const record of records) {
           const family = typeof record?.address === 'string' ? net.isIP(record.address) : 0;
           if (!family || isBlockedIp(record.address, env) || (requested && family !== requested)) {
-            callback(BLOCKED_LOOKUP_ERROR(), []);
+            reject(callback);
             return;
           }
           cleaned.push({ address: record.address, family });
         }
         callback(null, cleaned);
-      }, () => callback(BLOCKED_LOOKUP_ERROR(), []));
+      }, () => reject(callback));
   };
 }
 
-function createPinnedAgent(options: UndiciTransportOptions): Agent {
+function createPinnedAgent(
+  options: UndiciTransportOptions,
+  onBlocked: () => void,
+): Agent {
   // Satu Agent per hop: lookup menangkap resolver/env/ipFamily hop tersebut,
   // sehingga tidak ada kebocoran konfigurasi antar hop redirect.
   // Tipe `connect.lookup` undici mengikuti Node (callback(address, family)),
@@ -103,7 +114,7 @@ function createPinnedAgent(options: UndiciTransportOptions): Agent {
     timeout: options.connectTimeoutMs ?? UNDICI_CONNECT_TIMEOUT_MS,
     autoSelectFamily: true,
     ...(options.ipFamily ? { family: options.ipFamily } : {}),
-    lookup: createPinnedLookup(options),
+    lookup: createPinnedLookup(options, onBlocked),
   };
   return new Agent({ connect: connect as NonNullable<ConstructorParameters<typeof Agent>[0]>['connect'] });
 }
@@ -125,7 +136,10 @@ export async function undiciSafeFetch(
   init: RequestInit,
   options: UndiciTransportOptions,
 ): Promise<Response> {
-  const agent: Agent = createPinnedAgent(options);
+  // Bun membungkus error lookup connect-time menjadi TimeoutError/fetch failed tanpa
+  // cause; flag ini mengembalikan kode BLOCKED_URL yang jujur tanpa membocorkan alamat.
+  let blockedAtConnect = false;
+  const agent: Agent = createPinnedAgent(options, () => { blockedAtConnect = true; });
   const dispatcher = agent as unknown as Dispatcher;
   try {
     const response = await undiciFetch(url, {
@@ -140,6 +154,7 @@ export async function undiciSafeFetch(
     return wrapped;
   } catch (err) {
     agent.destroy();
-    throw err;
+    // S5: error internal selalu SafeFetchError generik tanpa cause.
+    throw blockedAtConnect ? blocked() : err;
   }
 }

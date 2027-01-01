@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { createMiddleware } from 'hono/factory';
-import type { LocalDbClient } from '@penglaris/db';
+import { and, eq, isNull } from 'drizzle-orm';
+import { posts, type LocalDbClient } from '@penglaris/db';
 import { AppError } from '@penglaris/domain';
 import type { AppEnv } from '../lib/context';
 import { success } from '../lib/envelope';
@@ -11,8 +12,14 @@ import { authGuard } from '../middleware/auth-guard';
 import { requirePermission } from '../middleware/rbac';
 import { EngagementService } from '../services/engagement-service';
 import { AnalyticsReadService, parseDateRange } from '../services/analytics-read-service';
+import { WebhookDispatchService } from '../services/webhook-dispatch-service';
 
-const createCommentSchema = z.object({ comment: z.string().min(1).max(5000) }).strict();
+// parentId opsional: tabel `comments` tidak punya kolom parent_id, tetapi keberadaan
+// parentId pada request menandai balasan → event `comment.reply` (legacy
+// social.comments.service.ts:940 mengirim reply, bukan keduanya).
+const createCommentSchema = z
+  .object({ comment: z.string().min(1).max(5000), parentId: z.string().min(1).max(128).optional() })
+  .strict();
 const commentQuerySchema = z.object({ unread: z.enum(['true', 'false']).optional() }).strict();
 const summaryQuerySchema = z
   .object({
@@ -34,10 +41,15 @@ function queryOf(c: { req: { url: string } }, schema: z.ZodTypeAny) {
   return parsed.data as Record<string, string | undefined>;
 }
 
-export function createEngagementRoute(deps: { db: LocalDbClient; jwtSecret?: string }) {
+export function createEngagementRoute(deps: {
+  db: LocalDbClient;
+  jwtSecret?: string;
+  webhookDispatcher?: WebhookDispatchService;
+}) {
   const route = new Hono<AppEnv>();
   const comments = new EngagementService(deps.db);
   const analytics = new AnalyticsReadService(deps.db);
+  const dispatcher = deps.webhookDispatcher ?? new WebhookDispatchService(deps.db, deps.jwtSecret);
   const requireAuth = authGuard({ db: deps.db, jwtSecret: deps.jwtSecret });
   const perm = (action: 'read' | 'create' | 'delete') =>
     requirePermission(deps.db, 'comments', action);
@@ -63,11 +75,27 @@ export function createEngagementRoute(deps: { db: LocalDbClient; jwtSecret?: str
 
   route.post('/posts/:id/comments', requireAuth, bindContextOrg, perm('create'), async (c) => {
     const body = await parseJson(c, createCommentSchema);
-    return success(
-      c,
-      { comment: comments.create(c.get('orgId')!, c.req.param('id') ?? '', c.get('user')!.id, body.comment) },
-      { status: 201 },
-    );
+    const orgId = c.get('orgId')!;
+    const postId = c.req.param('id') ?? '';
+    const comment = comments.create(orgId, postId, c.get('user')!.id, body.comment);
+    const post = deps.db
+      .select({ integrationId: posts.integrationId })
+      .from(posts)
+      .where(and(eq(posts.id, postId), eq(posts.organizationId, orgId), isNull(posts.deletedAt)))
+      .get();
+    const event = body.parentId ? 'comment.reply' : 'comment.new';
+    // Best-effort: kegagalan delivery tidak mengubah hasil pembuatan komentar.
+    try {
+      await dispatcher.dispatchEvent(orgId, event, {
+        postId,
+        commentId: comment.id,
+        content: comment.content,
+        integrationId: post?.integrationId,
+      });
+    } catch {
+      // delivery tidak pernah menggagalkan komentar
+    }
+    return success(c, { comment }, { status: 201 });
   });
 
   route.delete('/posts/:id/comments/:commentId', requireAuth, bindContextOrg, perm('delete'), (c) =>

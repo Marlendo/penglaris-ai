@@ -342,9 +342,14 @@ describe('Phase 4p2 — hardening S2–S6 + P2 terpilih', () => {
       const blockedCases = [
         '::', '::1', '::7f00:1', '::ffff:7f00:1', '::ffff:127.0.0.1',
         'fe80::1', 'febf::1', 'fec0::1', 'fc00::1', 'fd00::1', 'ff02::1',
-        '64:ff9b::a9fe:a9fe', '64:ff9b:1::a9fe:a9fe', '100::1', '2001:db8::1',
+        '64:ff9b::a9fe:a9fe', '64:ff9b:1::a9fe:a9fe',
+        // P2-R1: NAT64 local-use /48 menanam IPv4 di hextet 3–4 (169.254.0.0).
+        '64:ff9b:1:a9fe:0:0:102:304',
+        '100::1', '2001:db8::1',
       ];
       for (const ip of blockedCases) expect(isBlockedIPv6(ip)).toBe(true);
+      // Kontrol positif: /48 dengan IPv4 tertanam publik (93.184.216.34) tidak terblokir.
+      expect(isBlockedIPv6('64:ff9b:1:5db8:d822:0:0:0')).toBe(false);
       expect(isBlockedIPv6(PUBLIC_IPV6)).toBe(false);
 
       const blockedV4 = [

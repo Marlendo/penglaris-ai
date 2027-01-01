@@ -6,11 +6,13 @@ import { randomToken } from '../lib/crypto';
 import { ChannelCredentialsService } from './channel-credentials-service';
 import { NotificationService } from './notification-service';
 import { PublisherUnavailableError, UnconfiguredPostPublisher, type PostPublisher } from './post-publisher';
+import { WebhookDispatchService } from './webhook-dispatch-service';
 
 export interface JobRunnerOptions {
   db: LocalDbClient;
   notificationService?: NotificationService;
   credentialsService?: ChannelCredentialsService;
+  webhookDispatcher?: WebhookDispatchService;
   publisher?: PostPublisher;
   enabled?: boolean;
   intervalMs?: number;
@@ -27,6 +29,7 @@ export class JobRunner {
   private readonly db: LocalDbClient;
   private readonly notifications: NotificationService;
   private readonly credentials: ChannelCredentialsService;
+  private readonly webhooks: WebhookDispatchService;
   private readonly publisher: PostPublisher;
   private readonly enabled: boolean;
   private readonly intervalMs: number;
@@ -38,6 +41,7 @@ export class JobRunner {
     this.db = options.db;
     this.notifications = options.notificationService ?? new NotificationService(options.db);
     this.credentials = options.credentialsService ?? new ChannelCredentialsService(options.db);
+    this.webhooks = options.webhookDispatcher ?? new WebhookDispatchService(options.db);
     // TIDAK ADA fallback publisher produksi: default selalu gagal jujur.
     this.publisher = options.publisher ?? new UnconfiguredPostPublisher();
     this.enabled = options.enabled ?? isJobsEnabled();
@@ -153,6 +157,17 @@ export class JobRunner {
         channels: { email: true, push: false, inApp: true },
       });
       this.ledgerFinish(functionId, startedMs, 'completed');
+      // Best-effort: kegagalan webhook tidak mengubah hasil publish (legacy post.activity.ts:628-637).
+      try {
+        await this.webhooks.dispatchEvent(post.organizationId, 'post.published', {
+          postId: post.id,
+          integrationId: post.integrationId,
+          integrationName,
+          ...(result.releaseURL ? { releaseURL: result.releaseURL } : {}),
+        });
+      } catch {
+        // delivery tidak pernah menggagalkan publish
+      }
       return 'published';
     } catch (err) {
       // Detail teknis hanya di log server (tanpa kredensial/secret/PII).
@@ -180,6 +195,16 @@ export class JobRunner {
         channels: { email: true, push: true, inApp: true },
       });
       this.ledgerFinish(functionId, startedMs, 'failed', userMessage);
+      try {
+        await this.webhooks.dispatchEvent(post.organizationId, 'post.failed', {
+          postId: post.id,
+          integrationId: post.integrationId,
+          integrationName,
+          error: userMessage,
+        });
+      } catch {
+        // delivery tidak pernah menggagalkan penandaan error
+      }
       return 'failed';
     }
   }

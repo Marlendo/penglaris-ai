@@ -6,6 +6,7 @@ import { isJobsEnabled } from './lib/job-config';
 import { ChannelCredentialsService } from './services/channel-credentials-service';
 import { JobRunner } from './services/job-runner';
 import { NotificationService } from './services/notification-service';
+import { WebhookDispatchService } from './services/webhook-dispatch-service';
 
 // Fail-closed bila ENCRYPTION_KEY diset namun bukan 32 byte hex/base64 valid.
 if (process.env.ENCRYPTION_KEY) getEncryptionKey();
@@ -19,12 +20,15 @@ applyMigrations(sqlite);
 seedRbacCatalog(db);
 
 const notificationService = new NotificationService(db);
-const app = createApp({ db, notificationService });
+// Satu dispatcher bersama untuk route (test-ping, comments) dan job-runner.
+const webhookDispatcher = new WebhookDispatchService(db, process.env.JWT_SECRET);
+const app = createApp({ db, notificationService, webhookDispatcher });
 
 const runner = new JobRunner({
   db,
   notificationService,
   credentialsService: new ChannelCredentialsService(db),
+  webhookDispatcher,
 });
 if (isJobsEnabled()) runner.start();
 

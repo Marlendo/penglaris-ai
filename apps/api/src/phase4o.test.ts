@@ -152,8 +152,7 @@ describe('Phase 4o — webhooks CRUD (tanpa delivery)', () => {
     expect((await put.json()).data.webhook.integrations).toEqual([]);
     expect(db.select().from(integrationsToWebhooks).where(eq(integrationsToWebhooks.webhookId, row.id)).all()).toEqual([]);
 
-    // Endpoint ping/send sengaja tidak ada → 404, tanpa outbound.
-    expect((await app.request(`/webhooks/test-ping/${row.id}`, { method: 'POST', headers: h })).status).toBe(404);
+    // POST /webhooks/send tetap ditunda → 404; test-ping diuji di phase4q.test.ts.
     expect((await app.request('/webhooks/send', { method: 'POST', headers: h })).status).toBe(404);
 
     expect((await app.request(`/webhooks/${row.id}`, { method: 'DELETE', headers: h })).status).toBe(200);

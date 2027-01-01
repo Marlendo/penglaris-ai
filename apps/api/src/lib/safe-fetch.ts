@@ -2,6 +2,20 @@ import net from 'node:net';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { assertSafeUrlShape, isBlockedIp } from './webhook-url';
 import { releaseTransport, undiciSafeFetch } from './undici-transport';
+import {
+  SafeFetchError,
+  blocked,
+  tooLarge,
+  tooManyRedirects,
+  timeoutError,
+  upstreamError,
+  type SafeFetchErrorCode,
+} from './safe-fetch-errors';
+
+export {
+  SafeFetchError,
+  type SafeFetchErrorCode,
+};
 
 /**
  * Port SSRF-safe ke runtime Bun dengan DNS-pinning undici (S1a):
@@ -41,35 +55,6 @@ const CREDENTIAL_HEADER_NAMES = [
 /** P2-7: menangkap juga header dengan nama signature/token/secret. */
 const SENSITIVE_HEADER_PATTERN = /(authorization|cookie|api[-_]?key|signature|token|secret)/i;
 const NON_IDEMPOTENT_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-
-export type SafeFetchErrorCode =
-  | 'BLOCKED_URL'
-  | 'TIMEOUT'
-  | 'TOO_MANY_REDIRECTS'
-  | 'RESPONSE_TOO_LARGE'
-  | 'UPSTREAM_ERROR';
-
-/** Error internal: pesan sengaja generik (tanpa IP/host/URL) dan tanpa `cause`. */
-export class SafeFetchError extends Error {
-  constructor(
-    public readonly code: SafeFetchErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'SafeFetchError';
-  }
-}
-
-const blocked = () =>
-  new SafeFetchError('BLOCKED_URL', 'safeFetch: tujuan diblokir oleh kebijakan alamat.');
-const tooManyRedirects = () =>
-  new SafeFetchError('TOO_MANY_REDIRECTS', 'safeFetch: terlalu banyak redirect.');
-const tooLarge = () =>
-  new SafeFetchError('RESPONSE_TOO_LARGE', 'safeFetch: respons melebihi batas ukuran.');
-const timeoutError = () =>
-  new SafeFetchError('TIMEOUT', 'safeFetch: permintaan melebihi batas waktu atau dibatalkan.');
-const upstreamError = () =>
-  new SafeFetchError('UPSTREAM_ERROR', 'safeFetch: permintaan upstream gagal.');
 
 export type SafeFetchIpFamily = 4 | 6;
 export type ResolveImpl = (

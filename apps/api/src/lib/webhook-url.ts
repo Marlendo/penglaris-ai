@@ -161,13 +161,19 @@ export function isBlockedIPv6(ip: string): boolean {
   const allZeroPrefix80 = h0 === 0 && h1 === 0 && h2 === 0 && h3 === 0 && h4 === 0;
   if (allZeroPrefix80 && h5 === 0 && h6 === 0 && (h7 === 0 || h7 === 1)) return true; // ::, ::1
 
-  // ::ffff:0:0/96, ::/96 (termasuk ::7f00:1), 64:ff9b::/96 & 64:ff9b:1::/48 (NAT64)
+  // P2-R1: ekstraksi IPv4 tertanam per-prefix.
+  // - ::ffff:0:0/96, ::/96 (termasuk ::7f00:1), 64:ff9b::/96 → hextet 6–7
+  // - 64:ff9b:1::/48 (NAT64 local-use RFC 8215) → hextet 3–4 (bit 48–80)
   const v4Mapped = allZeroPrefix80 && h5 === 0xffff;
   const v4Compatible = allZeroPrefix80 && h5 === 0;
   const nat64WellKnown = h0 === 0x0064 && h1 === 0xff9b && h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0;
   const nat64Local = h0 === 0x0064 && h1 === 0xff9b && h2 === 0x0001;
-  if (v4Mapped || v4Compatible || nat64WellKnown || nat64Local) {
+  if (v4Mapped || v4Compatible || nat64WellKnown) {
     const v4 = `${(h6 >> 8) & 255}.${h6 & 255}.${(h7 >> 8) & 255}.${h7 & 255}`;
+    return isBlockedIPv4(v4);
+  }
+  if (nat64Local) {
+    const v4 = `${(h3 >> 8) & 255}.${h3 & 255}.${(h4 >> 8) & 255}.${h4 & 255}`;
     return isBlockedIPv4(v4);
   }
 

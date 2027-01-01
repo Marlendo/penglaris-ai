@@ -11,6 +11,7 @@ import { authGuard } from '../middleware/auth-guard';
 import { billingGuard } from '../middleware/billing';
 import { requirePermission } from '../middleware/rbac';
 import { SUPPORTED_WEBHOOK_EVENTS, WebhookService } from '../services/webhook-service';
+import { WebhookDispatchService } from '../services/webhook-dispatch-service';
 
 const integrationRef = z.object({ id: z.string().min(1).max(128) }).strict();
 const eventSchema = z.enum(SUPPORTED_WEBHOOK_EVENTS);
@@ -25,9 +26,14 @@ const baseSchema = z
 const legacyPutSchema = baseSchema.extend({ id: z.string().min(1).max(128) }).strict();
 const patchSchema = baseSchema.partial().strict();
 
-export function createWebhookRoute(deps: { db: LocalDbClient; jwtSecret?: string }) {
+export function createWebhookRoute(deps: {
+  db: LocalDbClient;
+  jwtSecret?: string;
+  webhookDispatcher?: WebhookDispatchService;
+}) {
   const route = new Hono<AppEnv>();
   const service = new WebhookService(deps.db);
+  const dispatcher = deps.webhookDispatcher ?? new WebhookDispatchService(deps.db, deps.jwtSecret);
   const requireAuth = authGuard({ db: deps.db, jwtSecret: deps.jwtSecret });
   const bindContextOrg = createMiddleware<AppEnv>(async (c, next) => {
     c.set('orgId', await resolveOrgContext(c, deps.db));
@@ -72,8 +78,17 @@ export function createWebhookRoute(deps: { db: LocalDbClient; jwtSecret?: string
     success(c, service.softDelete(c.get('orgId')!, c.req.param('id') ?? '')),
   );
 
-  // test-ping/:id dan POST /send sengaja tidak dipasang (delivery/safeFetch ditunda).
-  // Rute tak dikenal jatuh ke app.notFound → 404 envelope, bukan ping palsu.
+  // Legacy controller :53-68 — @CheckPolicies(Create, WEBHOOKS)=402 + webhooks:create=403,
+  // CSRF cookie otomatis dari app.use('*', csrfGuard).
+  route.post('/webhooks/test-ping/:id', requireAuth, bindContextOrg, createPerm, pay, async (c) => {
+    const result = await dispatcher.testPing(c.get('orgId')!, c.req.param('id') ?? '');
+    if (!result) throw new AppError(404, 'NOT_FOUND', 'Webhook tidak ditemukan.');
+    // Ringkas manusiawi: tanpa body respons tujuan, tanpa URL/secret.
+    return success(c, result);
+  });
+
+  // POST /webhooks/send sengaja ditunda: legacy menerima URL arbitrer dari query
+  // (open relay, tanpa scope webhook org) — butuh keputusan produk terpisah.
 
   return route;
 }
