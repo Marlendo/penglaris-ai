@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FormProvider, useForm, type SubmitHandler } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
-import { ApiError } from '../../api/client';
+import { ApiError, isAuthField } from '../../api/client';
 import { authApi, extractUser } from '../../api/auth';
 import { useMe } from '../../auth/AuthProvider';
 import { Button } from '../../components/ui/form/button';
@@ -48,7 +48,7 @@ export function LoginPage() {
         err instanceof ApiError ? err : new ApiError('NETWORK_ERROR', 0);
       if (apiError.kind === 'not-activated') {
         setNotActivated(true);
-      } else if (apiError.field && apiError.field !== 'name') {
+      } else if (isAuthField(apiError.field) && apiError.field !== 'name') {
         form.setError(apiError.field, { message: apiError.message });
       } else {
         setGeneralError(apiError.message);

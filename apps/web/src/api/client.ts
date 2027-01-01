@@ -18,9 +18,16 @@ export interface ApiEnvelope<T> {
   requestId?: string;
 }
 
+export type AuthField = 'email' | 'password' | 'name';
+export type MappedField = AuthField | 'content' | 'publishAt' | 'title';
+
+export function isAuthField(field: MappedField | undefined): field is AuthField {
+  return field === 'email' || field === 'password' || field === 'name';
+}
+
 export interface MappedError {
   message: string;
-  field?: 'email' | 'password' | 'name';
+  field?: MappedField;
   kind: 'network' | 'unauthorized' | 'validation' | 'not-activated' | 'server';
 }
 
@@ -81,6 +88,30 @@ const ERROR_MAP: Record<string, MappedError> = {
   ORGANIZATION_EXISTS: {
     message: 'Organisasi dengan nama itu sudah ada. Pilih nama lain.',
     field: 'name',
+    kind: 'validation',
+  },
+  POST_CONTENT_REQUIRED: {
+    message: 'Isi konten postingan terlebih dahulu.',
+    field: 'content',
+    kind: 'validation',
+  },
+  POST_TITLE_TOO_LONG: {
+    message: 'Judul terlalu panjang. Gunakan maksimal 200 karakter.',
+    field: 'title',
+    kind: 'validation',
+  },
+  POST_PUBLISH_AT_REQUIRED: {
+    message: 'Tentukan waktu terbit untuk postingan yang dijadwalkan.',
+    field: 'publishAt',
+    kind: 'validation',
+  },
+  INVALID_PUBLISH_DATE: {
+    message: 'Waktu terbit belum valid. Pilih tanggal dan jam yang benar.',
+    field: 'publishAt',
+    kind: 'validation',
+  },
+  INVALID_POST_STATE: {
+    message: 'Status postingan tidak dikenali. Pilih status lain lalu coba lagi.',
     kind: 'validation',
   },
   ACCOUNT_NOT_ACTIVATED: {

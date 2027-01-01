@@ -6,6 +6,8 @@ import { HomePage } from '../pages/HomePage';
 import { AboutPage } from '../pages/AboutPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { OrganizationsPage } from '../pages/OrganizationsPage';
+import { PostsPage } from '../pages/PostsPage';
+import { PostDetailPage } from '../pages/PostDetailPage';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import {
@@ -41,6 +43,8 @@ export const routeObjects: RouteObject[] = [
     errorElement: <RouteErrorState />,
     children: [
       { path: 'dashboard', element: <DashboardPage /> },
+      { path: 'posts', element: <PostsPage /> },
+      { path: 'posts/post/:id', element: <PostDetailPage /> },
       { path: 'organizations', element: <OrganizationsPage /> },
     ],
   },

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FormProvider, useForm, type SubmitHandler } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
-import { ApiError } from '../../api/client';
+import { ApiError, isAuthField } from '../../api/client';
 import { authApi, extractUser } from '../../api/auth';
 import { useMe } from '../../auth/AuthProvider';
 import { Button } from '../../components/ui/form/button';
@@ -52,7 +52,7 @@ export function RegisterPage() {
     } catch (err) {
       const apiError =
         err instanceof ApiError ? err : new ApiError('NETWORK_ERROR', 0);
-      if (apiError.field) {
+      if (isAuthField(apiError.field)) {
         form.setError(apiError.field, { message: apiError.message });
       } else {
         setGeneralError(apiError.message);
