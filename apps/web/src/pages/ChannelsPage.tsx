@@ -28,6 +28,7 @@ import { PageSkeleton } from '../components/States';
 import { TumblrConnectCard } from '../components/channels/TumblrConnectCard';
 import { OAuth2ConnectCard } from '../components/channels/OAuth2ConnectCard';
 import { DevToChannelCard } from '../components/channels/DevToChannelCard';
+import { MastodonConnectCard } from '../components/channels/MastodonConnectCard';
 
 function GeneralError({
   message,
@@ -458,6 +459,12 @@ export function ChannelsPage() {
             metadata={configQuery.metadata}
             channels={integrationsQuery.channels}
             onFocusConfigForm={focusConfigForm}
+          />
+          <MastodonConnectCard
+            integrationsStatus={integrationsQuery.status}
+            integrationsError={integrationsQuery.error?.message || null}
+            onIntegrationsRetry={integrationsQuery.retry}
+            channels={integrationsQuery.channels}
           />
           <DevToChannelCard
             status={integrationsQuery.status}

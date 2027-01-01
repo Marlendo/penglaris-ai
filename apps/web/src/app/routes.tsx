@@ -34,6 +34,7 @@ import { RepliesPage } from '../pages/RepliesPage';
 import { StudioCatalogPage } from '../pages/StudioCatalogPage';
 import { TumblrCallbackPage } from '../pages/TumblrCallbackPage';
 import { OAuth2CallbackPage } from '../pages/OAuth2CallbackPage';
+import { MastodonCallbackPage } from '../pages/MastodonCallbackPage';
 import { CommentsPage } from '../pages/CommentsPage';
 import { BroadcastSettingsPage } from '../pages/BroadcastSettingsPage';
 import { DevelopersHubPage } from '../pages/DevelopersHubPage';
@@ -141,6 +142,11 @@ export const routeObjects: RouteObject[] = [
       { path: 'integrations/social/kick', element: <OAuth2CallbackPage providerId="kick" /> },
       { path: 'integrations/social/reddit', element: <OAuth2CallbackPage providerId="reddit" /> },
       { path: 'integrations/social/slack', element: <OAuth2CallbackPage providerId="slack" /> },
+      // Callback G2a Mastodon-API: empat path exact per identifier (tanpa wildcard :identifier).
+      { path: 'integrations/social/mastodon', element: <MastodonCallbackPage identifier="mastodon" /> },
+      { path: 'integrations/social/akkoma', element: <MastodonCallbackPage identifier="akkoma" /> },
+      { path: 'integrations/social/friendica', element: <MastodonCallbackPage identifier="friendica" /> },
+      { path: 'integrations/social/gotosocial', element: <MastodonCallbackPage identifier="gotosocial" /> },
       { path: 'organizations', element: <OrganizationsPage /> },
 
       // Alias legacy yang terbukti ekuivalen (tanpa fetch/mutasi, replace).
