@@ -1,4 +1,4 @@
-import { apiRequest } from './client';
+import { apiRequest, ApiError } from './client';
 
 /**
  * Kontrak BE 4l (apps/api/src/routes/announcements.ts + platform-read-service.ts):
@@ -86,6 +86,80 @@ export function toAnnouncementDisplay(item: AnnouncementItem): AnnouncementDispl
   };
 }
 
+export const ANNOUNCEMENT_TITLE_MAX = 200;
+export const ANNOUNCEMENT_DESCRIPTION_MAX = 2000;
+
+/** Nilai enum persis BE (ANNOUNCEMENT_COLORS) + label kerja manusiawi. */
+export const ANNOUNCEMENT_COLOR_OPTIONS: ReadonlyArray<{
+  color: 'INFO' | 'WARNING' | 'ERROR';
+  tone: AnnouncementTone;
+  label: string;
+}> = [
+  { color: 'INFO', tone: 'info', label: 'Informasi' },
+  { color: 'WARNING', tone: 'warning', label: 'Peringatan' },
+  { color: 'ERROR', tone: 'error', label: 'Galat' },
+];
+
+export interface AnnouncementFormValues {
+  title: string;
+  description: string;
+  color: 'INFO' | 'WARNING' | 'ERROR';
+}
+
+export const EMPTY_ANNOUNCEMENT_FORM: AnnouncementFormValues = {
+  title: '',
+  description: '',
+  color: 'INFO',
+};
+
+export interface AnnouncementFieldErrors {
+  title?: string;
+  description?: string;
+}
+
+export function validateAnnouncementForm(values: AnnouncementFormValues): {
+  errors: AnnouncementFieldErrors;
+  payload?: { title: string; description: string; color?: 'INFO' | 'WARNING' | 'ERROR' };
+} {
+  const errors: AnnouncementFieldErrors = {};
+  const title = values.title.trim();
+  const description = values.description.trim();
+  if (!title) errors.title = 'Judul wajib diisi.';
+  else if (title.length > ANNOUNCEMENT_TITLE_MAX)
+    errors.title = `Judul maksimal ${ANNOUNCEMENT_TITLE_MAX} karakter.`;
+  if (!description) errors.description = 'Deskripsi wajib diisi.';
+  else if (description.length > ANNOUNCEMENT_DESCRIPTION_MAX)
+    errors.description = `Deskripsi maksimal ${ANNOUNCEMENT_DESCRIPTION_MAX} karakter.`;
+  if (Object.keys(errors).length) return { errors };
+  return {
+    errors,
+    payload: {
+      title,
+      description,
+      ...(values.color ? { color: values.color } : {}),
+    },
+  };
+}
+
+/** Body POST persis createSchema BE: { title, description, color? } strict. */
+export function buildCreateAnnouncementPayload(
+  values: AnnouncementFormValues,
+): { title: string; description: string; color?: 'INFO' | 'WARNING' | 'ERROR' } | null {
+  const { payload } = validateAnnouncementForm(values);
+  return payload ?? null;
+}
+
+export function mapAnnouncementError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError && err.status === 403) {
+    return 'Hanya admin platform yang dapat mengelola pengumuman.';
+  }
+  return err instanceof ApiError ? err.message : fallback;
+}
+
 export const announcementsApi = {
   list: () => apiRequest<unknown>('/announcements').then(normalizeAnnouncements),
+  create: (body: { title: string; description: string; color?: 'INFO' | 'WARNING' | 'ERROR' }) =>
+    apiRequest<unknown>('/announcements', { method: 'POST', body }),
+  remove: (id: string) =>
+    apiRequest<unknown>(`/announcements/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

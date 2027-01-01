@@ -19,6 +19,7 @@ import { BillingPage } from '../pages/BillingPage';
 import { WebhooksSettingsPage } from '../pages/WebhooksSettingsPage';
 import { StorageAuditPage } from '../pages/StorageAuditPage';
 import { CommentsPage } from '../pages/CommentsPage';
+import { BroadcastSettingsPage } from '../pages/BroadcastSettingsPage';
 import { DesignerDetailPage } from '../pages/DesignerDetailPage';
 import { DesignerListPage } from '../pages/DesignerListPage';
 import { AiSettingsPage } from '../pages/AiSettingsPage';
@@ -87,6 +88,7 @@ export const routeObjects: RouteObject[] = [
       { path: 'settings/autopost', element: <AutopostSettingsPage /> },
       { path: 'settings/webhooks', element: <WebhooksSettingsPage /> },
       { path: 'settings/storage/audit', element: <StorageAuditPage /> },
+      { path: 'settings/broadcast', element: <BroadcastSettingsPage /> },
       { path: 'settings/channels', element: <ChannelsPage /> },
       { path: 'organizations', element: <OrganizationsPage /> },
     ],
