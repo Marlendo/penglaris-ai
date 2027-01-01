@@ -35,6 +35,7 @@ import { StudioCatalogPage } from '../pages/StudioCatalogPage';
 import { TumblrCallbackPage } from '../pages/TumblrCallbackPage';
 import { OAuth2CallbackPage } from '../pages/OAuth2CallbackPage';
 import { MastodonCallbackPage } from '../pages/MastodonCallbackPage';
+import { G2CallbackPage } from '../pages/G2CallbackPage';
 import { CommentsPage } from '../pages/CommentsPage';
 import { BroadcastSettingsPage } from '../pages/BroadcastSettingsPage';
 import { DevelopersHubPage } from '../pages/DevelopersHubPage';
@@ -147,6 +148,9 @@ export const routeObjects: RouteObject[] = [
       { path: 'integrations/social/akkoma', element: <MastodonCallbackPage identifier="akkoma" /> },
       { path: 'integrations/social/friendica', element: <MastodonCallbackPage identifier="friendica" /> },
       { path: 'integrations/social/gotosocial', element: <MastodonCallbackPage identifier="gotosocial" /> },
+      // Callback G2b Misskey-API (MiAuth ?session=): dua path exact, tanpa wildcard.
+      { path: 'integrations/social/misskey', element: <G2CallbackPage family="misskey" identifier="misskey" /> },
+      { path: 'integrations/social/sharkey', element: <G2CallbackPage family="misskey" identifier="sharkey" /> },
       { path: 'organizations', element: <OrganizationsPage /> },
 
       // Alias legacy yang terbukti ekuivalen (tanpa fetch/mutasi, replace).

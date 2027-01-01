@@ -29,6 +29,7 @@ import { TumblrConnectCard } from '../components/channels/TumblrConnectCard';
 import { OAuth2ConnectCard } from '../components/channels/OAuth2ConnectCard';
 import { DevToChannelCard } from '../components/channels/DevToChannelCard';
 import { MastodonConnectCard } from '../components/channels/MastodonConnectCard';
+import { G2InstanceConnectCard } from '../components/channels/G2InstanceConnectCard';
 
 function GeneralError({
   message,
@@ -461,6 +462,13 @@ export function ChannelsPage() {
             onFocusConfigForm={focusConfigForm}
           />
           <MastodonConnectCard
+            integrationsStatus={integrationsQuery.status}
+            integrationsError={integrationsQuery.error?.message || null}
+            onIntegrationsRetry={integrationsQuery.retry}
+            channels={integrationsQuery.channels}
+          />
+          <G2InstanceConnectCard
+            family="misskey"
             integrationsStatus={integrationsQuery.status}
             integrationsError={integrationsQuery.error?.message || null}
             onIntegrationsRetry={integrationsQuery.retry}
