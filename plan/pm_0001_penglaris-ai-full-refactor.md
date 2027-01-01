@@ -114,3 +114,8 @@ Gate per area: build Vite hijau, screenshot desktop+mobile, 4 state (loading/emp
   - Keputusan terkunci PM: FE routing = **React Router** (route objects, mirroring pohon `src/app` existing); ORM dialect SQLite dari awal; cache di belakang interface `CacheStore`.
   - Human menyatakan `saya yakin` (gerbang destruktif) — tercatat; destruksi tetap hanya pada config/code repo ini per phase, tidak menyentuh production.
   - Lanjut: Phase 1 (scaffold workspace Bun `apps/web` + `apps/api` + `packages/*`) dieksekusi otonom di langkah berikutnya.
+- Phase 1 (selesai): BE `apps/api`+`packages/db`+`packages/domain` commit a63f568f; FE `apps/web` commit 6425a648 — keduanya gate build/test hijau terverifikasi ulang oleh PM.
+  - Keputusan PM: root workspace Bun **ditunda** ke Phase 6/7 — root `package.json` lama masih melayani stack lama yang belum dipindah; app baru sementara mandiri via `file:` deps. Menyatukan workspace sekarang akan memaksa install seluruh dependency lama dan mengotori gate phase awal.
+  - Batas bukti visual FE: browser tidak tersedia di lingkungan eksekusi (dinyatakan eksplisit sub-agent) — gate visual menyusul saat browser tersedia, dicatat sebagai utang verifikasi, bukan PASS palsu.
+- Phase 3 berjalan (BE): terjemahan schema Drizzle penuh per klaster inventory.
+- Persiapan Phase 5 berjalan (FE): migrasi komponen bersama framework-neutral + route-map 127 halaman.
