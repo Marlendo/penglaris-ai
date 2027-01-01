@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FormProvider, useForm, type SubmitHandler } from 'react-hook-form';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import {
   mapSettingsError,
   settingsApi,
@@ -599,6 +599,14 @@ function SubscriptionSection() {
 
 /** Satu halaman settings dengan tab sesuai route-map (/settings, /settings/team, /settings/subscription). */
 export function SettingsPage({ initialTab = 'profile' }: { initialTab?: SettingsTab }) {
+  const location = useLocation();
+
+  // Hub developer menautkan ke /settings#bagian-kunci-api (tab profil).
+  useEffect(() => {
+    if (location.hash !== '#bagian-kunci-api') return;
+    document.getElementById('bagian-kunci-api')?.scrollIntoView({ block: 'start' });
+  }, [location.hash]);
+
   return (
     <div className="space-y-7">
       <header className="space-y-3 border-b border-line-soft pb-6">
@@ -667,6 +675,12 @@ export function SettingsPage({ initialTab = 'profile' }: { initialTab?: Settings
           className="inline-flex min-h-11 items-center rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink-muted hover:bg-hover hover:text-ink"
         >
           Broadcast pengumuman
+        </Link>
+        <Link
+          to="/settings/developers"
+          className="inline-flex min-h-11 items-center rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink-muted hover:bg-hover hover:text-ink"
+        >
+          Pengembang
         </Link>
       </nav>
 
