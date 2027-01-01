@@ -46,7 +46,7 @@ function stubFetch(body: unknown, status = 200) {
   return calls;
 }
 
-const AUTH_URL = 'https://misskey.example/miauth/abcdef0123456789abcdef0123456789?name=Postmill';
+const AUTH_URL = 'https://misskey.example/miauth/abcdef0123456789abcdef0123456789?name=Penglaris%20AI';
 const SESSION = 'abcdef0123456789abcdef0123456789';
 
 const cardProps: G2InstanceConnectCardViewProps = {

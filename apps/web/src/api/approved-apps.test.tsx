@@ -64,7 +64,7 @@ const RAW_APPS = [
 const RAW_FEDERATION = [
   {
     id: 'grant_secret',
-    client: { name: 'Postmill Template Store', audience: 'postmill-template-store' },
+    client: { name: 'Penglaris AI Template Store', audience: 'penglaris-template-store' },
     organization: { id: 'org_secret', name: 'Studio Kreatif' },
     scope: 'templates:read',
     createdAt: '2027-05-03T09:00:00.000Z',
@@ -105,7 +105,7 @@ describe('mapping tanpa token/hash/id tampil selain href/value', () => {
     expect(markup).toContain('Aplikasi Catatan');
     expect(markup).toContain('Membaca daftar catatan');
     expect(markup).toContain('Akses: posts:read posts:write');
-    expect(markup).toContain('Postmill Template Store');
+    expect(markup).toContain('Penglaris AI Template Store');
     expect(markup).toContain('Studio Kreatif');
     expect(markup).toContain('Cabut akses Aplikasi Catatan?');
     expect(markup).toContain('Akun Anda sendiri tetap ada dan tidak dihapus');
@@ -141,7 +141,7 @@ describe('revoke hanya per item sendiri + dialog', () => {
     expect(f[0]?.init?.method).toBe('DELETE');
 
     const dialog = renderApps({ confirmRevokeFederationId: 'grant_secret' });
-    expect(dialog).toContain('Cabut akses federasi Postmill Template Store?');
+    expect(dialog).toContain('Cabut akses federasi Penglaris AI Template Store?');
     expect(dialog).toContain('Ya, cabut akses');
     expect(dialog).not.toContain('Hapus akun');
   });
