@@ -9,6 +9,8 @@ import { healthRoute } from './routes/health';
 import { echoRoute } from './routes/echo';
 import { createAuthRoute } from './routes/auth';
 import { createOrganizationRoute } from './routes/organizations';
+import { createPostRoute } from './routes/posts';
+import { createSetRoute } from './routes/sets';
 import { AuthService } from './services/auth-service';
 import { OrganizationService } from './services/organization-service';
 
@@ -28,6 +30,8 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', echoRoute);
   app.route('/', createAuthRoute(new AuthService(db, deps.jwtSecret), { db, jwtSecret: deps.jwtSecret }));
   app.route('/', createOrganizationRoute(new OrganizationService(db), { db, jwtSecret: deps.jwtSecret }));
+  app.route('/', createPostRoute({ db, jwtSecret: deps.jwtSecret }));
+  app.route('/', createSetRoute({ db, jwtSecret: deps.jwtSecret }));
 
   app.notFound((c: AppContext) =>
     failure(c, 404, 'NOT_FOUND', 'Halaman atau layanan yang Anda cari tidak ditemukan.'),
