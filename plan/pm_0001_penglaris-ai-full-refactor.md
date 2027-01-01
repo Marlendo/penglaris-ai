@@ -119,3 +119,5 @@ Gate per area: build Vite hijau, screenshot desktop+mobile, 4 state (loading/emp
   - Batas bukti visual FE: browser tidak tersedia di lingkungan eksekusi (dinyatakan eksplisit sub-agent) — gate visual menyusul saat browser tersedia, dicatat sebagai utang verifikasi, bukan PASS palsu.
 - Phase 3 berjalan (BE): terjemahan schema Drizzle penuh per klaster inventory.
 - Persiapan Phase 5 berjalan (FE): migrasi komponen bersama framework-neutral + route-map 127 halaman.
+- Phase 3 (selesai): schema Drizzle 99 tabel (98 model + 1 join implisit), 303 index, 10 CHECK enum; migrasi `0000_boring_rafael_vega` ter-apply penuh 402 statement di SQLite; commit ed93c114, terverifikasi hitung ulang SQL + `bun test` 5 pass oleh PM.
+- Phase 4a berjalan (BE): auth inti (PBKDF2 WebCrypto, JWT HS256 `jose`, refresh rotation), middleware auth/CSRF/RBAC-403/billing-402, org minimal anti-IDOR, seed katalog permission 18×5 dari existing.
