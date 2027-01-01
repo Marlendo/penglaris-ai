@@ -256,10 +256,11 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-export async function apiRequest<T>(
+/** Satu jalur fetch envelope; pemanggil yang butuh `data` mentah dapat membuka envelope sendiri. */
+export async function apiFetchEnvelope<T>(
   path: string,
   options: RequestOptions = {},
-): Promise<T> {
+): Promise<{ status: number; payload: ApiEnvelope<T> | undefined }> {
   const method = options.method || 'GET';
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -290,11 +291,18 @@ export async function apiRequest<T>(
   } catch {
     throw new ApiError(undefined, response.status);
   }
+  return { status: response.status, payload };
+}
 
-  if (payload?.success === true || (response.ok && payload && 'data' in payload)) {
+export async function apiRequest<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const { status, payload } = await apiFetchEnvelope<T>(path, options);
+  if (payload?.success === true || (status >= 200 && status < 300 && payload && 'data' in payload)) {
     return payload.data as T;
   }
-  throw new ApiError(payload?.code, response.status, payload?.message);
+  throw new ApiError(payload?.code, status, payload?.message);
 }
 
 /**

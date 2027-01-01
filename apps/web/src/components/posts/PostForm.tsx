@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { FormProvider, useForm, type SubmitHandler } from 'react-hook-form';
 import { ApiError } from '../../api/client';
 import {
@@ -13,8 +13,16 @@ import {
   type PostType,
   type UpdatePostInput,
 } from '../../api/posts';
+import {
+  COMPLIANCE_BUTTON_COPY,
+  COMPLIANCE_CHECKING_COPY,
+  aiComplianceApi,
+  complianceButtonState,
+  type ComplianceOutcome,
+} from '../../api/ai-compliance';
 import { useIntegrationQuery } from '../../hooks/use-integration-query';
 import { useGhostSuggestion } from '../../hooks/use-ghost-suggestion';
+import { CompliancePanel } from './CompliancePanel';
 import { GhostSuggestionPreview } from './GhostSuggestionPreview';
 import { Button } from '../ui/form/button';
 import { Input } from '../ui/form/input';
@@ -54,7 +62,7 @@ export function PostForm(props: PostFormProps) {
   const type = form.watch('type');
   const selectedIntegrationId = form.watch('integrationId');
   // Ghost suggestion hanya di rumah buat-post utama (mode create), bukan di edit.
-  const content = form.watch('content') ?? '';
+  const content = form.watch('content') ?? form.getValues('content') ?? '';
   const ghost = useGhostSuggestion(content, mode === 'create');
   const composerRef = useRef<HTMLDivElement | null>(null);
 
@@ -93,6 +101,36 @@ export function PostForm(props: PostFormProps) {
     mode === 'edit'
       ? (channels.channels.find((c) => c.id === props.initial.channelId)?.label ?? 'Channel saat ini')
       : null;
+
+  const [complianceChecking, setComplianceChecking] = useState(false);
+  const [compliance, setCompliance] = useState<ComplianceOutcome | null>(null);
+  const contentVersion = useRef(0);
+
+  // Hasil basi tidak pernah dibiarkan tampak untuk teks yang sudah berubah.
+  useEffect(() => {
+    contentVersion.current += 1;
+    setCompliance(null);
+  }, [content]);
+
+  const { disabled: complianceDisabled, reason: complianceDisabledReason } =
+    complianceButtonState(content, complianceChecking);
+
+  const handleComplianceCheck = () => {
+    if (complianceDisabled) return;
+    const snapshot = form.getValues('content') ?? '';
+    const version = contentVersion.current;
+    setComplianceChecking(true);
+    setCompliance(null);
+    void (async () => {
+      try {
+        // Satu klik = satu POST {content} persis; server yang men-trim.
+        const outcome = await aiComplianceApi.check(snapshot);
+        if (version === contentVersion.current) setCompliance(outcome);
+      } finally {
+        if (version === contentVersion.current) setComplianceChecking(false);
+      }
+    })();
+  };
 
   const handleSubmit: SubmitHandler<PostFormValues> = async (values) => {
     setGeneralError(null);
@@ -245,6 +283,28 @@ export function PostForm(props: PostFormProps) {
             />
           )}
         </div>
+        {mode === 'create' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                secondary
+                disabled={complianceDisabled}
+                title={complianceDisabledReason}
+                aria-describedby={complianceDisabledReason ? 'compliance-disabled-reason' : undefined}
+                onClick={handleComplianceCheck}
+              >
+                {complianceChecking ? COMPLIANCE_CHECKING_COPY : COMPLIANCE_BUTTON_COPY}
+              </Button>
+              {complianceDisabledReason && (
+                <p id="compliance-disabled-reason" className="text-xs text-ink-muted">
+                  {complianceDisabledReason}
+                </p>
+              )}
+            </div>
+            <CompliancePanel state={compliance} onClose={() => setCompliance(null)} />
+          </div>
+        )}
         <Select name="type" label="Cara penyimpanan" ref={form.register('type').ref}>
           {availableTypes.map((value) => (
             <option key={value} value={value}>
