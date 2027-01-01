@@ -139,6 +139,9 @@ Gate per area: build Vite hijau, screenshot desktop+mobile, 4 state (loading/emp
 - Phase 4e berjalan (BE): `notify()` chokepoint + preferences 10 kategori (email dispatch eksternal ditunda eksplisit) dan endpoint forgot/reset (+ aktivasi bila schema existing mendukung) menutup utang kontrak FE.
 - Phase 5 area channels (selesai): daftar integration + form tambah channel (select katalog, internalId client, token password-only) + config per-org metadata-only; commit 7140681e terverifikasi PM (test 53 pass). Kontraknya terbukti cocok BE 4c (field persis route). E2E klik UI belum diklaim sesi FE (browser absen) — rantai API-nya sudah dibuktikan smoke PM sebelumnya.
 - Phase 5 area media berjalan (FE): grid/upload/folder mengikuti kontrak 4d.
+- Phase 5 area media (selesai): grid+pratinjau, uploader drag-drop tervalidasi limits, folder CRUD+force dialog, aksi file; commit fe5870d7 terverifikasi PM (test 66 pass).
+- E2E nyata PM #3 (lulus): register→org→upload multipart→metadata (checksum, tanpa path)→download isi identik→list; storage smoke di /tmp dibersihkan, `apps/api/data` bersih, port bebas.
+- Phase 5 halaman publik berjalan (FE): landing/site nyata + share pages (endpoint share yang dibutuhkan akan didaftarkan ke PM, tidak dikarang).
 - Phase 4a (selesai): PBKDF2 WebCrypto 210k, JWT HS256 `jose` sliding, refresh rotation+reuse-revoke, cookie `auth`/`refresh_token`/`csrf_token` + header `x-csrf-token` — **persis asumsi FE, tidak perlu rekonsiliasi**; RBAC 403 & billing 402 ortogonal (superadmin hanya bypass RBAC); katalog 90 permission dari `rbac-seeder.ts:4-11`; commit 54c7a248 terverifikasi PM (api 13 pass, db 7 pass).
 - Phase 4b berjalan (BE): posts CRUD scoped org + state machine + calendar read-model + sets dasar.
 - Utang kontrak tercatat: endpoint `/auth/forgot*` & aktivasi (halaman FE sudah ada, belum ada endpoint) — dimasukkan ke scope BE berikutnya (bersama notifikasi 4e).
