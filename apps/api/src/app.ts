@@ -24,6 +24,7 @@ import { createEngagementRoute } from './routes/engagement';
 import { createShortLinkRoute } from './routes/shortlinks';
 import { createAiSettingsRoute } from './routes/ai-settings';
 import { createAiSuggestRoute } from './routes/ai-suggest';
+import { createAiComplianceRoute } from './routes/ai-compliance';
 import type { AiCatalogEntry } from './lib/ai-provider-catalog';
 import type { SafeFetchDeps } from './lib/safe-fetch';
 import { createAiModelDefaultsRoute } from './routes/ai-model-defaults';
@@ -93,6 +94,14 @@ export interface AppDependencies {
     catalogMap?: ReadonlyMap<string, AiCatalogEntry>;
     clock?: () => number;
   };
+  /** Pilot 4bc: himpunan aktivasi B14 KOSONG di produksi; injeksi hanya via service di test. */
+  aiComplianceDeps?: {
+    egress?: SafeFetchDeps;
+    catalogMap?: ReadonlyMap<string, AiCatalogEntry>;
+    clock?: () => number;
+  };
+  /** Test-only service injection (membawa himpunan aktivasi B14 hanya di suite test). */
+  aiComplianceService?: Parameters<typeof createAiComplianceRoute>[0]['service'];
 }
 
 export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
@@ -130,6 +139,12 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   // Satu instance service+limiter untuk seluruh request app (A9), dibuat di wiring.
   app.route('/', createAiSuggestRoute({
     db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey, ...deps.aiSuggestDeps,
+  }));
+  // Satu instance service+limiter untuk seluruh request app (B7); produksi tidak
+  // menginjeksi himpunan aktivasi B14 (COMPLIANCE_LIVE_PROVIDERS = kosong).
+  app.route('/', createAiComplianceRoute({
+    db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey,
+    service: deps.aiComplianceService, ...deps.aiComplianceDeps,
   }));
   app.route('/', createAiModelDefaultsRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createMediaDefaultsRoute({ db, jwtSecret: deps.jwtSecret }));
