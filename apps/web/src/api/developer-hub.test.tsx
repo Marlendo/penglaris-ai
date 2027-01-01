@@ -129,7 +129,8 @@ describe('copy jujur, tanpa data mentah & tanpa gate tier', () => {
       expect(markup).not.toContain(forbidden);
     }
     expect(markup).toContain('Kunci hanya ditampilkan sekali saat dibuat');
-    expect(markup).toContain('Pengiriman webhook belum aktif');
+    expect(markup).toContain('Webhook akan dikirim untuk peristiwa postingan dan komentar. Peristiwa analitik belum dikirim.');
+    expect(markup).not.toContain('Pengiriman webhook belum aktif');
     expect(markup).not.toContain('Upgrade');
     expect(markup).not.toContain('Tier');
     expect(markup).not.toContain('<form');

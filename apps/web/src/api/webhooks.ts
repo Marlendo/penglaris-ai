@@ -10,10 +10,11 @@ import { apiRequest, ApiError } from './client';
  * - PUT /webhooks/:id strict baseSchema (body penuh, tanpa billing)
  * - PATCH /webhooks/:id partial
  * - DELETE /webhooks/:id → { success:true } (soft-delete)
+ * - POST /webhooks/test-ping/:id (RBAC webhooks:create + billing 402)
+ *   → { success:boolean, status:number, code?:SafeFetchErrorCode } (di dalam envelope `data`)
  * - toWebhook = { id, name, url, events, integrations:[{id,name,picture}], createdAt, updatedAt }
  *
- * KEJUJURAN: pengiriman webhook BELUM berjalan (test-ping/send tidak dipasang).
- * UI hanya menyimpan konfigurasi, tanpa tombol kirim uji.
+ * KEJUJURAN: delivery aktif untuk event postingan & komentar; event analitik belum dikirim.
  */
 
 export const WEBHOOK_NAME_MAX = 200;
@@ -21,8 +22,8 @@ export const WEBHOOK_URL_MAX = 2048;
 export const WEBHOOK_MAX_CHANNELS = 45;
 
 /** Banner wajib, tanpa istilah internal. */
-export const WEBHOOK_DELIVERY_NOT_ACTIVE_COPY =
-  'Pengiriman webhook belum aktif. Webhook yang disimpan belum akan menerima peristiwa sampai pengiriman tersedia.';
+export const WEBHOOK_DELIVERY_ACTIVE_COPY =
+  'Webhook akan dikirim untuk peristiwa postingan dan komentar. Peristiwa analitik belum dikirim.';
 
 /** Label bahasa pengguna untuk 6 event BE; kode teknis tidak ditampilkan sebagai teks utama. */
 export const WEBHOOK_EVENT_LABELS: Readonly<Record<string, string>> = {
@@ -223,6 +224,48 @@ export function mapWebhookError(err: unknown, fallback: string, field?: 'url'): 
   return err instanceof ApiError ? err.message : fallback;
 }
 
+export interface WebhookTestPingResult {
+  /** Hasil pengiriman dari `data.success` BE, bukan `success` envelope. */
+  success: boolean;
+  status: number;
+  code?: string;
+}
+
+export interface TestPingMessage {
+  ok: boolean;
+  message: string;
+}
+
+/** Memetakan hasil ringkas BE ke pesan kerja; tanpa URL, body tujuan, atau code mentah. */
+export function toTestPingMessage(result: WebhookTestPingResult): TestPingMessage {
+  if (result.success) {
+    return {
+      ok: true,
+      message: `Uji terkirim. Tujuan menjawab ${result.status}.`,
+    };
+  }
+  if (typeof result.status === 'number' && result.status >= 400) {
+    return {
+      ok: false,
+      message: `Uji belum berhasil dikirim. Tujuan menjawab ${result.status}.`,
+    };
+  }
+  return {
+    ok: false,
+    message: 'Uji belum berhasil dikirim ke tujuan. Periksa alamat tujuan lalu coba lagi.',
+  };
+}
+
+export function mapTestPingError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.status === 402)
+      return 'Langganan aktif diperlukan untuk menguji webhook. Periksa halaman langganan.';
+    if (err.status === 403) return 'Anda tidak memiliki izin untuk menguji webhook ini.';
+    if (err.status === 404) return 'Webhook tidak ditemukan atau telah dihapus.';
+  }
+  return fallback;
+}
+
 export const webhooksApi = {
   list: () => apiRequest<unknown>('/webhooks').then(normalizeWebhooks),
   create: (body: Record<string, unknown>) =>
@@ -231,4 +274,8 @@ export const webhooksApi = {
     apiRequest<unknown>(`/webhooks/${encodeURIComponent(id)}`, { method: 'PUT', body }),
   remove: (id: string) =>
     apiRequest<unknown>(`/webhooks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  testPing: (id: string) =>
+    apiRequest<WebhookTestPingResult>(`/webhooks/test-ping/${encodeURIComponent(id)}`, {
+      method: 'POST',
+    }).then(toTestPingMessage),
 };

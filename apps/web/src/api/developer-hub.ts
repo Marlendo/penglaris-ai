@@ -2,7 +2,7 @@ import type { ApiKeyItem } from './api-keys';
 import type { WebhookItem } from './webhooks';
 import type { ShortlinkItem } from './shortlinks';
 import type { QueryState } from '../hooks/use-post-query';
-import { WEBHOOK_DELIVERY_NOT_ACTIVE_COPY } from './webhooks';
+import { WEBHOOK_DELIVERY_ACTIVE_COPY } from './webhooks';
 
 /** Hub informatif: tanpa gate tier buatan FE dan tanpa aksi mutasi. */
 export const DEVELOPER_HUB_LINKS = {
@@ -13,7 +13,7 @@ export const DEVELOPER_HUB_LINKS = {
 
 export const DEVELOPER_HUB_COPY = {
   apiKeys: 'Kunci hanya ditampilkan sekali saat dibuat. Kelola kunci di pengaturan profil.',
-  webhooks: WEBHOOK_DELIVERY_NOT_ACTIVE_COPY,
+  webhooks: WEBHOOK_DELIVERY_ACTIVE_COPY,
   shortlinks: 'Kelola tautan pendek organisasi dan lihat ringkasan kliknya.',
 } as const;
 

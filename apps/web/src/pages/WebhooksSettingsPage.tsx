@@ -6,16 +6,18 @@ import { PageSkeleton } from '../components/States';
 import { Badge } from '../components/ui/button';
 import {
   EMPTY_WEBHOOK_FORM,
-  WEBHOOK_DELIVERY_NOT_ACTIVE_COPY,
+  WEBHOOK_DELIVERY_ACTIVE_COPY,
   WEBHOOK_EVENT_OPTIONS,
   WEBHOOK_NAME_MAX,
   WEBHOOK_URL_MAX,
   buildWebhookPayload,
+  mapTestPingError,
   mapWebhookError,
   toWebhookDisplay,
   toWebhookForm,
   validateWebhookForm,
   webhooksApi,
+  type TestPingMessage,
   type WebhookFieldErrors,
   type WebhookFormValues,
   type WebhookItem,
@@ -51,6 +53,8 @@ export function WebhooksSettingsPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<WebhookItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [testingIds, setTestingIds] = useState<Record<string, boolean>>({});
+  const [testResults, setTestResults] = useState<Record<string, TestPingMessage>>({});
 
   const startEdit = (item: WebhookItem) => {
     setEditing(item);
@@ -122,6 +126,33 @@ export function WebhooksSettingsPage() {
     }
   };
 
+  const handleTestPing = async (item: WebhookItem) => {
+    setTestingIds((prev) => ({ ...prev, [item.id]: true }));
+    setTestResults((prev) => {
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+    try {
+      const result = await webhooksApi.testPing(item.id);
+      setTestResults((prev) => ({ ...prev, [item.id]: result }));
+    } catch (err) {
+      setTestResults((prev) => ({
+        ...prev,
+        [item.id]: {
+          ok: false,
+          message: mapTestPingError(err, 'Uji webhook belum dapat dijalankan. Coba lagi.'),
+        },
+      }));
+    } finally {
+      setTestingIds((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+    }
+  };
+
   const focusForm = () => {
     document.getElementById('nama-webhook')?.focus();
   };
@@ -145,7 +176,7 @@ export function WebhooksSettingsPage() {
         role="note"
         className="rounded-xl border border-line bg-brand-tint p-4 text-sm leading-6 text-brand-ink sm:p-5"
       >
-        {WEBHOOK_DELIVERY_NOT_ACTIVE_COPY}
+        {WEBHOOK_DELIVERY_ACTIVE_COPY}
       </div>
 
       {success && (
@@ -218,7 +249,7 @@ export function WebhooksSettingsPage() {
         <fieldset className="space-y-2">
           <legend className="text-sm font-semibold text-ink">Peristiwa yang dipantau</legend>
           <p className="text-xs text-ink-muted">
-            Pilihan ini hanya disimpan; pengiriman peristiwa belum aktif.
+            Peristiwa postingan dan komentar akan dikirim ke alamat tujuan yang disimpan.
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {WEBHOOK_EVENT_OPTIONS.map(({ event, label }) => (
@@ -341,8 +372,24 @@ export function WebhooksSettingsPage() {
                       Channel: {view.channelLabels.length ? view.channelLabels.join(', ') : 'Tidak ada'}
                     </p>
                     <p className="text-xs text-ink-muted">Dibuat {view.createdAtLabel}</p>
+                    {testResults[item.id] && (
+                      <p
+                        role={testResults[item.id]?.ok ? 'status' : 'alert'}
+                        className={`text-xs font-semibold ${testResults[item.id]?.ok ? 'text-positive' : 'text-danger'}`}
+                      >
+                        {testResults[item.id]?.message}
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Button
+                      secondary
+                      disabled={Boolean(testingIds[item.id])}
+                      loading={Boolean(testingIds[item.id])}
+                      onClick={() => void handleTestPing(item)}
+                    >
+                      {testingIds[item.id] ? 'Mengirim uji…' : 'Kirim uji'}
+                    </Button>
                     <Button secondary onClick={() => startEdit(item)}>Ubah</Button>
                     <Button secondary onClick={() => setConfirmDelete(item)}>Hapus</Button>
                   </div>

@@ -4,12 +4,14 @@ import { MemoryRouter } from 'react-router';
 import { WebhooksSettingsPage } from '../pages/WebhooksSettingsPage';
 import { ApiError, CSRF_HEADER_NAME, ORG_HEADER_NAME, setActiveOrgHeader } from './client';
 import {
-  WEBHOOK_DELIVERY_NOT_ACTIVE_COPY,
+  WEBHOOK_DELIVERY_ACTIVE_COPY,
   WEBHOOK_EVENT_LABELS,
   WEBHOOK_EVENT_OPTIONS,
   buildWebhookPayload,
+  mapTestPingError,
   mapWebhookError,
   normalizeWebhooks,
+  toTestPingMessage,
   toWebhookDisplay,
   validateWebhookForm,
   validateWebhookUrl,
@@ -175,8 +177,8 @@ describe('body create persis BE & validasi URL client', () => {
   });
 });
 
-describe('banner delivery belum aktif selalu tampil & tanpa tombol kirim uji', () => {
-  test('tetap tampil walau fetch gagal; tanpa test-ping/istilah internal', () => {
+describe('banner delivery aktif selalu tampil & tanpa istilah internal', () => {
+  test('tetap tampil walau fetch gagal; redaksi baru tanpa kode/istilah internal', () => {
     globalThis.fetch = (async () => {
       throw new Error('offline');
     }) as unknown as typeof fetch;
@@ -185,11 +187,52 @@ describe('banner delivery belum aktif selalu tampil & tanpa tombol kirim uji', (
         <WebhooksSettingsPage />
       </MemoryRouter>,
     );
-    expect(markup).toContain(WEBHOOK_DELIVERY_NOT_ACTIVE_COPY);
-    expect(markup).toContain('Pengiriman webhook belum aktif');
-    expect(markup).not.toContain('Kirim uji');
-    expect(markup).not.toContain('test-ping');
+    expect(markup).toContain(WEBHOOK_DELIVERY_ACTIVE_COPY);
+    expect(markup).toContain('Webhook akan dikirim untuk peristiwa postingan dan komentar.');
+    expect(markup).toContain('Peristiwa analitik belum dikirim.');
+    expect(markup).not.toContain('Pengiriman webhook belum aktif');
     expect(markup).not.toContain('safeFetch');
+    expect(markup).not.toContain('test-ping');
+  });
+
+  test('test-ping sukses & gagal dipetakan manusiawi tanpa URL/body/code mentah', () => {
+    expect(toTestPingMessage({ success: true, status: 200 })).toEqual({
+      ok: true,
+      message: 'Uji terkirim. Tujuan menjawab 200.',
+    });
+    const failed = toTestPingMessage({
+      success: false,
+      status: 502,
+      code: 'SSRF_BLOCKED',
+    });
+    expect(failed.ok).toBe(false);
+    expect(failed.message).toContain('502');
+    expect(failed.message).not.toContain('SSRF_BLOCKED');
+    const unreachable = toTestPingMessage({ success: false, status: 0, code: 'DNS_ERROR' });
+    expect(unreachable.message).toContain('Periksa alamat tujuan');
+    expect(unreachable.message).not.toContain('DNS_ERROR');
+  });
+
+  test('402/403/404 test-ping dipetakan manusiawi', () => {
+    expect(mapTestPingError(new ApiError('PAYMENT_REQUIRED', 402), 'fallback')).toContain('Langganan');
+    expect(mapTestPingError(new ApiError('FORBIDDEN', 403), 'fallback')).toContain('izin');
+    expect(mapTestPingError(new ApiError('NOT_FOUND', 404), 'fallback')).toContain('tidak ditemukan');
+    expect(mapTestPingError(new ApiError('VALIDATION_ERROR', 400), 'fallback')).toBe('fallback');
+  });
+
+  test('testPing memanggil POST /webhooks/test-ping/:id dengan CSRF & X-Org-Id', async () => {
+    const calls = stubFetch(
+      { success: true, data: { success: true, status: 200 } },
+      200,
+    );
+    const result = await webhooksApi.testPing('wh_secret');
+    expect(calls[0]?.url).toBe('/api/webhooks/test-ping/wh_secret');
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(calls[0]?.init?.body).toBeUndefined();
+    const headers = calls[0]?.init?.headers as Record<string, string>;
+    expect(headers[ORG_HEADER_NAME]).toBe('org_internal');
+    expect(headers[CSRF_HEADER_NAME]).toBe('token-dummy');
+    expect(result).toEqual({ ok: true, message: 'Uji terkirim. Tujuan menjawab 200.' });
   });
 
   test('/settings/webhooks terdaftar & ditautkan dari settings', async () => {
