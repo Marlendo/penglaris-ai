@@ -10,6 +10,7 @@ import {
   type UpdatePostInput,
 } from '../api/posts';
 import { PostForm } from '../components/posts/PostForm';
+import { PostSocialCommentsSection } from '../components/social-comments/PostSocialCommentsSection';
 import {
   PostCommentsSection,
   PostPerformanceSection,
@@ -285,6 +286,7 @@ export function PostDetailPage() {
 
           <PostPerformanceSection postId={id || ''} />
           <PostCommentsSection postId={id || ''} />
+          <PostSocialCommentsSection postId={id || ''} />
 
           {confirmDelete && (
             <div

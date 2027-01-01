@@ -55,16 +55,21 @@ describe('alias route legacy aman di grup ProtectedLayout', () => {
 });
 
 describe('route SKIP tidak dipasang alias', () => {
-  test('profile/:id, integrations/social/:provider, replies, user/me/security & user/me/* tidak dialihkan', () => {
+  test('profile/:id, integrations/social/:provider, user/me/security & user/me/* tidak dialihkan', () => {
     for (const path of [
       'profile/:id',
       'integrations/social/:provider',
-      'replies',
       'user/me/security',
       'user/me/*',
     ]) {
       expect(aliasTarget(path)).toBeNull();
       expect(protectedRoutes().some((c) => c.path === path)).toBe(false);
     }
+  });
+
+  test('/replies dipasang halaman nyata, bukan alias', () => {
+    expect(aliasTarget('replies')).toBeNull();
+    const route = protectedRoutes().find((c) => c.path === 'replies');
+    expect((route?.element as { type: { name?: string } })?.type.name).toBe('RepliesPage');
   });
 });

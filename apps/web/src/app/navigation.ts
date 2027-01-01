@@ -28,6 +28,7 @@ export const APP_NAV_ITEMS: readonly NavItem[] = [
   { to: '/media/designer', label: 'Desainer' },
   { to: '/brands', label: 'Merek' },
   { to: '/comments', label: 'Komentar' },
+  { to: '/replies', label: 'Komentar channel' },
   { to: '/notifications', label: 'Notifikasi' },
   { to: '/notifications/preferences', label: 'Preferensi notifikasi' },
   { to: '/settings/channels', label: 'Channel' },

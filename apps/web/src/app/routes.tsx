@@ -30,6 +30,7 @@ import { AiMediaSettingsPage } from '../pages/AiMediaSettingsPage';
 import { ApprovedAppsPage } from '../pages/ApprovedAppsPage';
 import { DataExportPage } from '../pages/DataExportPage';
 import { StockBrowserPage } from '../pages/StockBrowserPage';
+import { RepliesPage } from '../pages/RepliesPage';
 import { CommentsPage } from '../pages/CommentsPage';
 import { BroadcastSettingsPage } from '../pages/BroadcastSettingsPage';
 import { DevelopersHubPage } from '../pages/DevelopersHubPage';
@@ -99,6 +100,7 @@ export const routeObjects: RouteObject[] = [
       { path: 'campaigns', element: <CampaignsPage /> },
       { path: 'campaigns/:id', element: <CampaignDetailPage /> },
       { path: 'comments', element: <CommentsPage /> },
+      { path: 'replies', element: <RepliesPage /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'notifications/preferences', element: <NotificationPreferencesPage /> },
       { path: 'billing', element: <BillingPage /> },
