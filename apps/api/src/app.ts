@@ -17,6 +17,7 @@ import { createFileRoute } from './routes/files';
 import { createNotificationRoute } from './routes/notifications';
 import { createAuthRecoveryRoute } from './routes/auth-recovery';
 import { createCampaignRoute } from './routes/campaigns';
+import { createPublicShareRoute } from './routes/public-shares';
 import { NotificationService } from './services/notification-service';
 import { AuthService } from './services/auth-service';
 import { OrganizationService } from './services/organization-service';
@@ -49,6 +50,7 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createNotificationRoute({ db, jwtSecret: deps.jwtSecret, service: notificationService }));
   app.route('/', createCampaignRoute({ db, jwtSecret: deps.jwtSecret, notificationService }));
   app.route('/', createAuthRecoveryRoute({ db }));
+  app.route('/', createPublicShareRoute({ db }));
 
   app.notFound((c: AppContext) =>
     failure(c, 404, 'NOT_FOUND', 'Halaman atau layanan yang Anda cari tidak ditemukan.'),
