@@ -1,0 +1,59 @@
+import { Hono } from 'hono';
+import { createMiddleware } from 'hono/factory';
+import { z } from 'zod';
+import { AppError } from '@penglaris/domain';
+import type { LocalDbClient } from '@penglaris/db';
+import type { AppEnv } from '../lib/context';
+import { success } from '../lib/envelope';
+import { resolveOrgContext } from '../lib/org-context';
+import { authGuard } from '../middleware/auth-guard';
+import { requirePermission } from '../middleware/rbac';
+import { billingGuard } from '../middleware/billing';
+import { G2_MISSKEY_IDENTIFIERS } from '../lib/g2-misskey';
+import { G2MisskeyConnectService } from '../services/g2-misskey-connect-service';
+
+const authorizeSchema = z.object({
+  instance: z.string().min(1).max(270),
+}).strict();
+const callbackSchema = z.object({
+  code: z.string().min(1).max(4096),
+  state: z.string().min(1).max(128),
+}).strict();
+
+/** G2b Misskey-API connect (A4/A13): POST connect-gated + CSRF global, body strict. */
+export function createG2MisskeyConnectRoute(deps: {
+  db: LocalDbClient;
+  jwtSecret?: string;
+  service: G2MisskeyConnectService;
+}) {
+  const route = new Hono<AppEnv>();
+  const requireAuth = authGuard({ db: deps.db, jwtSecret: deps.jwtSecret });
+  const bindContextOrg = createMiddleware<AppEnv>(async (c, next) => {
+    c.set('orgId', await resolveOrgContext(c, deps.db));
+    await next();
+  });
+  const create = requirePermission(deps.db, 'channels', 'create');
+  const pay = billingGuard(deps.db);
+
+  // Path literal per identifier: kolisi dengan route param keluarga G2 lain dicegah.
+  for (const identifier of G2_MISSKEY_IDENTIFIERS) {
+    route.post(`/integrations/social/${identifier}/authorize`, requireAuth, bindContextOrg, create, pay, async (c) => {
+      const parsed = authorizeSchema.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Payload authorize tidak valid.');
+      return success(c, await deps.service.authorize(
+        c.get('orgId')!, c.get('user')!.id, identifier, parsed.data.instance,
+      ));
+    });
+
+    route.post(`/integrations/social/${identifier}/callback`, requireAuth, bindContextOrg, create, pay, async (c) => {
+      const parsed = callbackSchema.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Payload callback tidak valid.');
+      const result = await deps.service.callback(
+        c.get('orgId')!, c.get('user')!.id, identifier, parsed.data.code, parsed.data.state,
+      );
+      return success(c, { integration: result.integration }, { status: result.created ? 201 : 200 });
+    });
+  }
+
+  return route;
+}

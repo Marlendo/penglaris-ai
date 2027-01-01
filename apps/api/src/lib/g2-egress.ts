@@ -26,6 +26,7 @@ export function createG2InstanceEgress(
   identifier: string,
   allowedPaths: readonly string[],
   deps: G2EgressDeps = {},
+  allowedPathPatterns: readonly RegExp[] = [],
 ) {
   const paths = new Set(allowedPaths);
   const env = deps.env ?? process.env;
@@ -37,7 +38,10 @@ export function createG2InstanceEgress(
   };
 
   function buildUrl(storedHostname: unknown, path: string): { url: string; origin: string } {
-    if (typeof path !== 'string' || !paths.has(path)) {
+    if (
+      typeof path !== 'string' ||
+      (!paths.has(path) && !allowedPathPatterns.some((p) => p.test(path)))
+    ) {
       throw new Error(`invalid ${identifier} path`);
     }
     const hostname = normalizeG2InstanceHost(storedHostname);

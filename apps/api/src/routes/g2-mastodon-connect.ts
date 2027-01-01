@@ -9,7 +9,7 @@ import { resolveOrgContext } from '../lib/org-context';
 import { authGuard } from '../middleware/auth-guard';
 import { requirePermission } from '../middleware/rbac';
 import { billingGuard } from '../middleware/billing';
-import { isG2MastodonIdentifier } from '../lib/g2-mastodon';
+import { G2_MASTODON_IDENTIFIERS } from '../lib/g2-mastodon';
 import { G2MastodonConnectService } from '../services/g2-mastodon-connect-service';
 
 const authorizeSchema = z.object({
@@ -39,26 +39,25 @@ export function createG2MastodonConnectRoute(deps: {
   const create = requirePermission(deps.db, 'channels', 'create');
   const pay = billingGuard(deps.db);
 
-  route.post('/integrations/social/:identifier/authorize', requireAuth, bindContextOrg, create, pay, async (c) => {
-    const identifier = c.req.param('identifier');
-    if (!isG2MastodonIdentifier(identifier)) throw new AppError(400, 'VALIDATION_ERROR', 'Payload authorize tidak valid.');
-    const parsed = authorizeSchema.safeParse(await c.req.json().catch(() => null));
-    if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Payload authorize tidak valid.');
-    return success(c, await deps.service.authorize(
-      c.get('orgId')!, c.get('user')!.id, identifier, parsed.data.instance,
-    ));
-  });
+  // Path literal per identifier: kolisi dengan route param keluarga G2 lain dicegah.
+  for (const identifier of G2_MASTODON_IDENTIFIERS) {
+    route.post(`/integrations/social/${identifier}/authorize`, requireAuth, bindContextOrg, create, pay, async (c) => {
+      const parsed = authorizeSchema.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Payload authorize tidak valid.');
+      return success(c, await deps.service.authorize(
+        c.get('orgId')!, c.get('user')!.id, identifier, parsed.data.instance,
+      ));
+    });
 
-  route.post('/integrations/social/:identifier/callback', requireAuth, bindContextOrg, create, pay, async (c) => {
-    const identifier = c.req.param('identifier');
-    if (!isG2MastodonIdentifier(identifier)) throw new AppError(400, 'VALIDATION_ERROR', 'Payload callback tidak valid.');
-    const parsed = callbackSchema.safeParse(await c.req.json().catch(() => null));
-    if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Payload callback tidak valid.');
-    const result = await deps.service.callback(
-      c.get('orgId')!, c.get('user')!.id, identifier, parsed.data.code, parsed.data.state,
-    );
-    return success(c, { integration: result.integration }, { status: result.created ? 201 : 200 });
-  });
+    route.post(`/integrations/social/${identifier}/callback`, requireAuth, bindContextOrg, create, pay, async (c) => {
+      const parsed = callbackSchema.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Payload callback tidak valid.');
+      const result = await deps.service.callback(
+        c.get('orgId')!, c.get('user')!.id, identifier, parsed.data.code, parsed.data.state,
+      );
+      return success(c, { integration: result.integration }, { status: result.created ? 201 : 200 });
+    });
+  }
 
   return route;
 }

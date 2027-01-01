@@ -39,6 +39,7 @@ import { createStudioCatalogRoute } from './routes/studio-catalog';
 import { createStockImportRoute } from './routes/stock-import';
 import { createOAuth2ConnectRoute } from './routes/oauth2-connect';
 import { createG2MastodonConnectRoute } from './routes/g2-mastodon-connect';
+import { createG2MisskeyConnectRoute } from './routes/g2-misskey-connect';
 import { createDesignTemplateRoute } from './routes/design-templates';
 import { createAutopostRoute } from './routes/autopost';
 import { createWebhookRoute } from './routes/webhooks';
@@ -63,6 +64,7 @@ import { KickOAuthService } from './services/kick-oauth-service';
 import { RedditOAuthService } from './services/reddit-oauth-service';
 import { SlackOAuthService } from './services/slack-oauth-service';
 import { G2MastodonConnectService } from './services/g2-mastodon-connect-service';
+import { G2MisskeyConnectService } from './services/g2-misskey-connect-service';
 import type { HostPinnedOAuth2Service } from './services/oauth2-connect-service';
 
 export interface AppDependencies {
@@ -77,6 +79,7 @@ export interface AppDependencies {
   tumblrOAuthService?: TumblrOAuthService;
   oauth2Services?: readonly HostPinnedOAuth2Service[];
   g2MastodonConnectService?: G2MastodonConnectService;
+  g2MisskeyConnectService?: G2MisskeyConnectService;
 }
 
 export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
@@ -150,6 +153,12 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createG2MastodonConnectRoute({
     db, jwtSecret: deps.jwtSecret,
     service: deps.g2MastodonConnectService ?? new G2MastodonConnectService({
+      cache: cacheStore, integrations: oauthDeps.integrations,
+    }),
+  }));
+  app.route('/', createG2MisskeyConnectRoute({
+    db, jwtSecret: deps.jwtSecret,
+    service: deps.g2MisskeyConnectService ?? new G2MisskeyConnectService({
       cache: cacheStore, integrations: oauthDeps.integrations,
     }),
   }));
