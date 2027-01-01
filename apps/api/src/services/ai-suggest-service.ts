@@ -6,7 +6,8 @@ import { decryptSecret, isEncrypted } from '../lib/encryption';
 import { safeFetch, SafeFetchError, type SafeFetchDeps } from '../lib/safe-fetch';
 
 /**
- * Pilot AI generation 4ax: apertus × POST /ai/suggest (security_0001_ai-suggest-pilot A1–A14).
+ * Pilot AI generation 4ax/4ay: {apertus, kimi} × POST /ai/suggest
+ * (security_0001_ai-suggest-pilot A1–A14 berlaku identik per provider).
  *
  * Satu-satunya permukaan publik method `suggest({orgId,userId,prefix})`. Semua
  * pagar (throttle per-org, resolusi baris aktif, caps dua lapis, egress terpin,
@@ -17,10 +18,44 @@ import { safeFetch, SafeFetchError, type SafeFetchDeps } from '../lib/safe-fetch
  * hanya bermakna pada satu proses. Scale-out multi-instance = hard gate baru
  * (reservasi atomik terdistribusi + re-review security) sebelum diizinkan.
  */
-const APERTUS_CHAT_URL = 'https://api.publicai.co/v1/chat/completions';
-const APERTUS_IDENTIFIER = 'apertus';
-const APERTUS_VERSION = 'v1';
-const DEFAULT_MODEL = 'swiss-ai/apertus-8b-instruct';
+interface AiSuggestProviderSpec {
+  readonly identifier: 'apertus' | 'kimi';
+  readonly chatUrl: string;
+  readonly defaultModel: string;
+  /** Katalog model statis adapter legacy (bukan dari config tenant). */
+  readonly catalogModels: ReadonlySet<string>;
+}
+
+/**
+ * Tabel spec server tunggal. Host & model berasal dari adapter legacy aktual:
+ * - apertus: libraries/providers/apertus/src/v1/ai.adapter.ts:16-34 + metadata.ts:20-22
+ * - kimi: libraries/providers/kimi/src/v1/ai.adapter.ts:12-54 + metadata.ts:20-24
+ * Lifecycle/version tervalidasi dari katalog port 4k (lib/ai-provider-catalog.ts:20-60).
+ */
+const SUGGEST_PROVIDER_SPECS: ReadonlyMap<string, AiSuggestProviderSpec> = new Map([
+  ['apertus', {
+    identifier: 'apertus',
+    chatUrl: 'https://api.publicai.co/v1/chat/completions',
+    defaultModel: 'swiss-ai/apertus-8b-instruct',
+    catalogModels: new Set(['swiss-ai/apertus-8b-instruct', 'swiss-ai/apertus-70b-instruct']),
+  }],
+  ['kimi', {
+    identifier: 'kimi',
+    chatUrl: 'https://api.moonshot.ai/v1/chat/completions',
+    defaultModel: 'kimi-k2-turbo-preview',
+    catalogModels: new Set([
+      'kimi-k2-0905-preview', 'kimi-k2-turbo-preview', 'kimi-k2-thinking',
+      'kimi-latest', 'moonshot-v1-8k', 'moonshot-v1-32k', 'moonshot-v1-128k',
+    ]),
+  }],
+]);
+// Invariant spec: defaultModel wajib anggota katalog statis provider itu.
+for (const [key, spec] of SUGGEST_PROVIDER_SPECS) {
+  if (spec.identifier !== key || !spec.catalogModels.has(spec.defaultModel)) {
+    throw new Error(`Spec provider AI pilot tidak konsisten: ${key}`);
+  }
+}
+const SUGGEST_VERSION = 'v1';
 const MIN_PREFIX = 10; // ai-user.controller.ts:60-62,1002-1005
 const CONTEXT_CHARS = 800; // ai-user.controller.ts:54,1010
 const MAX_SUGGESTION_CHARS = 200; // ai-user.controller.ts:56,1037-1041
@@ -77,9 +112,14 @@ type TelemetryKind =
   | 'spend_record_failed';
 
 /** Satu baris log whitelist, tanpa prompt/completion/apiKey/body/err.message (A14). */
-function logSuggestion(kind: TelemetryKind, durationMs: number, upstreamStatus?: number): void {
+function logSuggestion(
+  provider: AiSuggestProviderSpec['identifier'],
+  kind: TelemetryKind,
+  durationMs: number,
+  upstreamStatus?: number,
+): void {
   console.warn(JSON.stringify({
-    provider: APERTUS_IDENTIFIER,
+    provider,
     kind,
     ...(upstreamStatus !== undefined ? { upstreamStatus } : {}),
     durationMs,
@@ -162,8 +202,11 @@ export class AiSuggestService {
    */
   async suggest(input: AiSuggestInput): Promise<{ suggestion: string }> {
     const started = this.now();
+    // Baseline apertus untuk pra-resolusi (paritas pilot); diganti begitu baris
+    // aktif terpetakan ke spec provider pilihan.
+    let telemetryProvider: AiSuggestProviderSpec['identifier'] = 'apertus';
     const emit = (kind: TelemetryKind, upstreamStatus?: number) =>
-      logSuggestion(kind, Math.max(0, Math.round(this.now() - started)), upstreamStatus);
+      logSuggestion(telemetryProvider, kind, Math.max(0, Math.round(this.now() - started)), upstreamStatus);
     let emitted = false;
     const once = (kind: TelemetryKind, upstreamStatus?: number) => {
       if (!emitted) {
@@ -182,8 +225,9 @@ export class AiSuggestService {
         return { suggestion: '' };
       }
 
-      // 2) Satu query baris aktif org, cek identifier+version v1+lifecycle+
-      //    decrypt v2: fail-closed + apiKey string non-kosong (P1-1/A1).
+      // 2) Satu query baris aktif org → spec deterministik {apertus,kimi};
+      //    di luar himpunan / versi / lifecycle / decrypt v2: / apiKey → AI-off
+      //    persis A1. TANPA fallback antar-provider (P1-1/A1/A13).
       const active = this.db
         .select()
         .from(aiOrgProviderConfigs)
@@ -195,11 +239,13 @@ export class AiSuggestService {
           ),
         )
         .get();
-      const catalogEntry = this.catalogMap.get(APERTUS_IDENTIFIER);
+      const spec = active ? SUGGEST_PROVIDER_SPECS.get(active.identifier) : undefined;
+      if (spec && active) telemetryProvider = spec.identifier;
+      const catalogEntry = spec ? this.catalogMap.get(spec.identifier) : undefined;
       if (
         !active ||
-        active.identifier !== APERTUS_IDENTIFIER ||
-        active.version !== APERTUS_VERSION ||
+        !spec ||
+        active.version !== SUGGEST_VERSION ||
         !catalogEntry ||
         catalogEntry.lifecycle !== 'active' ||
         !active.credentials ||
@@ -265,8 +311,8 @@ export class AiSuggestService {
       };
       const dailyOrgSum = sumSince(dayStart);
       const monthlyOrgSum = sumSince(monthStart);
-      const dailyProviderSum = sumSince(dayStart, APERTUS_IDENTIFIER);
-      const monthlyProviderSum = sumSince(monthStart, APERTUS_IDENTIFIER);
+      const dailyProviderSum = sumSince(dayStart, spec.identifier);
+      const monthlyProviderSum = sumSince(monthStart, spec.identifier);
       const limits: Array<[number | null | undefined, number]> = [
         [org.aiBudgetDailyCap, dailyOrgSum],
         [org.aiBudgetMonthlyCap, monthlyOrgSum],
@@ -279,7 +325,8 @@ export class AiSuggestService {
       }
 
       // 4) Model dari field whitelisted server (A7): defaults low-reasoning
-      //    apertus v1 → defaultModel config → konstanta 8B; blob diabaikan.
+      //    dengan providerId+version cocok provider terpilih → defaultModel
+      //    config → konstanta katalog provider itu; blob diabaikan.
       const defaults = this.db
         .select()
         .from(orgDefaultModels)
@@ -291,11 +338,11 @@ export class AiSuggestService {
           ),
         )
         .get();
-      let model = DEFAULT_MODEL;
+      let model = spec.defaultModel;
       if (
         defaults &&
-        defaults.providerId === APERTUS_IDENTIFIER &&
-        defaults.version === APERTUS_VERSION &&
+        defaults.providerId === spec.identifier &&
+        defaults.version === SUGGEST_VERSION &&
         typeof defaults.model === 'string' &&
         defaults.model.trim().length > 0 &&
         defaults.model.length <= 255
@@ -310,7 +357,7 @@ export class AiSuggestService {
       let response: Response;
       try {
         response = await safeFetch(
-          APERTUS_CHAT_URL,
+          spec.chatUrl,
           {
             method: 'POST',
             headers: {
@@ -389,7 +436,7 @@ export class AiSuggestService {
           .values({
             organizationId: input.orgId,
             userId: input.userId,
-            provider: APERTUS_IDENTIFIER,
+            provider: spec.identifier,
             model,
             scope: 'utility',
             inputTokens: inputTokens ?? 0,
