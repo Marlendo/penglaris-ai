@@ -15,44 +15,11 @@ import {
 } from '@penglaris/db';
 import { ALLOWED_MIME_TYPES, readBlob } from '../lib/media-storage';
 import { ENTITY_ENUM_TO_SLUG } from '../lib/campaign-entities';
+import { dayIso, metricInfo, round, sortMetrics } from '../lib/analytics-metrics';
 
 const NOT_FOUND_MESSAGE = 'Tautan atau laporan tidak ditemukan.';
 const DAY_MS = 86_400_000;
-
-const METRIC_LABELS: Record<string, { label: string; format: 'number' | 'percent' | 'currency' | 'time' }> = {
-  impressions: { label: 'Impressions', format: 'number' },
-  unique_impressions: { label: 'Unique Impressions', format: 'number' },
-  reach: { label: 'Reach', format: 'number' },
-  engagement: { label: 'Engagement', format: 'number' },
-  likes: { label: 'Likes', format: 'number' },
-  comments: { label: 'Comments', format: 'number' },
-  shares: { label: 'Shares', format: 'number' },
-  saves: { label: 'Saves', format: 'number' },
-  replies: { label: 'Replies', format: 'number' },
-  retweets: { label: 'Retweets', format: 'number' },
-  quotes: { label: 'Quotes', format: 'number' },
-  bookmarks: { label: 'Bookmarks', format: 'number' },
-  views: { label: 'Views', format: 'number' },
-  clicks: { label: 'Clicks', format: 'number' },
-  followers: { label: 'Followers', format: 'number' },
-  page_views: { label: 'Page Views', format: 'number' },
-  video_views: { label: 'Video Views', format: 'number' },
-  minutes_watched: { label: 'Estimated Minutes Watched', format: 'number' },
-  avg_view_percentage: { label: 'Average View Percentage', format: 'percent' },
-  subscribers_gained: { label: 'Subscribers Gained', format: 'number' },
-  subscribers_lost: { label: 'Subscribers Lost', format: 'number' },
-};
-
-const PRIMARY_METRICS = ['views', 'impressions', 'video_views', 'likes', 'comments', 'clicks'];
 const POST_STATES = ['DRAFT', 'QUEUE', 'PUBLISHING', 'PUBLISHED', 'ERROR'] as const;
-
-function dayIso(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
-}
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 function pctChange(current: number, previous: number): number {
   if (previous === 0) return current === 0 ? 0 : 100;
@@ -147,17 +114,12 @@ export class PublicShareService {
       prevTotals.set(row.metric, (prevTotals.get(row.metric) ?? 0) + row.value);
     }
 
-    const metrics = Array.from(totals.keys()).sort((a, b) => {
-      const ia = PRIMARY_METRICS.indexOf(a);
-      const ib = PRIMARY_METRICS.indexOf(b);
-      if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-      return a.localeCompare(b);
-    });
+    const metrics = sortMetrics(Array.from(totals.keys()));
 
     // Whitelist eksplisit: hanya KPI/seri/range + nama & identifier channel.
     // Tidak ada organizationId, userId, token, integrationId, atau metadata internal.
     const kpis = metrics.map((metric) => {
-      const def = METRIC_LABELS[metric] ?? { label: metric, format: 'number' as const };
+      const def = metricInfo(metric);
       const total = round(totals.get(metric) ?? 0);
       const previousTotal = round(prevTotals.get(metric) ?? 0);
       return {
@@ -177,7 +139,7 @@ export class PublicShareService {
         identifier: integration.providerIdentifier,
         kpis: metrics.map((metric) => ({
           metric,
-          label: (METRIC_LABELS[metric] ?? { label: metric }).label,
+          label: metricInfo(metric).label,
           total: round(byChannelMap.get(integration.id)?.get(metric) ?? 0),
         })),
       }))

@@ -1,0 +1,117 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { createMiddleware } from 'hono/factory';
+import type { LocalDbClient } from '@penglaris/db';
+import { AppError } from '@penglaris/domain';
+import type { AppEnv } from '../lib/context';
+import { success } from '../lib/envelope';
+import { parseJson } from '../lib/validation';
+import { resolveOrgContext } from '../lib/org-context';
+import { authGuard } from '../middleware/auth-guard';
+import { requirePermission } from '../middleware/rbac';
+import { EngagementService } from '../services/engagement-service';
+import { AnalyticsReadService, parseDateRange } from '../services/analytics-read-service';
+
+const createCommentSchema = z.object({ comment: z.string().min(1).max(5000) }).strict();
+const commentQuerySchema = z.object({ unread: z.enum(['true', 'false']).optional() }).strict();
+const summaryQuerySchema = z
+  .object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    integrations: z.string().max(2000).optional(),
+  })
+  .strict();
+const postAnalyticsQuerySchema = z
+  .object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() })
+  .strict();
+const alertRulesQuerySchema = z.object({ enabled: z.enum(['true', 'false']).optional() }).strict();
+
+function queryOf(c: { req: { url: string } }, schema: z.ZodTypeAny) {
+  const parsed = schema.safeParse(Object.fromEntries(new URL(c.req.url).searchParams));
+  if (!parsed.success) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Parameter permintaan tidak valid.');
+  }
+  return parsed.data as Record<string, string | undefined>;
+}
+
+export function createEngagementRoute(deps: { db: LocalDbClient; jwtSecret?: string }) {
+  const route = new Hono<AppEnv>();
+  const comments = new EngagementService(deps.db);
+  const analytics = new AnalyticsReadService(deps.db);
+  const requireAuth = authGuard({ db: deps.db, jwtSecret: deps.jwtSecret });
+  const perm = (action: 'read' | 'create' | 'delete') =>
+    requirePermission(deps.db, 'comments', action);
+
+  /** Bind org dari konteks auth (X-Org-Id/cookie) untuk route tanpa :id. */
+  const bindContextOrg = createMiddleware<AppEnv>(async (c, next) => {
+    c.set('orgId', await resolveOrgContext(c, deps.db));
+    await next();
+  });
+
+  // ── Post comments (internal) ─────────────────────────────────
+  route.get('/posts/:id/comments', requireAuth, bindContextOrg, perm('read'), (c) => {
+    const q = queryOf(c, commentQuerySchema);
+    return success(c, {
+      comments: comments.list(
+        c.get('orgId')!,
+        c.req.param('id') ?? '',
+        c.get('user')!.id,
+        q.unread === 'true',
+      ),
+    });
+  });
+
+  route.post('/posts/:id/comments', requireAuth, bindContextOrg, perm('create'), async (c) => {
+    const body = await parseJson(c, createCommentSchema);
+    return success(
+      c,
+      { comment: comments.create(c.get('orgId')!, c.req.param('id') ?? '', c.get('user')!.id, body.comment) },
+      { status: 201 },
+    );
+  });
+
+  route.delete('/posts/:id/comments/:commentId', requireAuth, bindContextOrg, perm('delete'), (c) =>
+    success(c, {
+      ...comments.remove(
+        c.get('orgId')!,
+        c.req.param('id') ?? '',
+        c.req.param('commentId') ?? '',
+        c.get('user')!.id,
+        c.get('user')!.isSuperAdmin,
+      ),
+    }),
+  );
+
+  // ── Analytics read (auth-only + org context, mengikuti controller lama) ──
+  const summaryHandler = (c: Parameters<typeof success>[0]) => {
+    const q = queryOf(c, summaryQuerySchema);
+    return success(c, {
+      summary: analytics.summary(c.get('orgId')!, parseDateRange(q.from, q.to), q.integrations),
+    });
+  };
+  route.get('/analytics/summary', requireAuth, bindContextOrg, summaryHandler);
+  route.get('/public/v1/analytics/overview', requireAuth, bindContextOrg, summaryHandler);
+
+  const postDetailHandler = (c: Parameters<typeof success>[0], postId: string) => {
+    const q = queryOf(c, postAnalyticsQuerySchema);
+    const range = q.date ? parseDateRange(q.date, q.date) : undefined;
+    return success(c, { analytics: analytics.postDetail(c.get('orgId')!, postId, range) });
+  };
+  route.get('/analytics/posts/:id', requireAuth, bindContextOrg, (c) =>
+    postDetailHandler(c, c.req.param('id') ?? ''),
+  );
+  route.get('/public/v1/analytics/post/:postId', requireAuth, bindContextOrg, (c) =>
+    postDetailHandler(c, c.req.param('postId') ?? ''),
+  );
+
+  const alertRulesHandler = (c: Parameters<typeof success>[0]) => {
+    const q = queryOf(c, alertRulesQuerySchema);
+    return success(c, {
+      alertRules: analytics.alertRules(c.get('orgId')!, q.enabled === 'true'),
+    });
+  };
+  route.get('/analytics/alert-rules', requireAuth, bindContextOrg, alertRulesHandler);
+  route.get('/public/v1/analytics/alert-rules', requireAuth, bindContextOrg, alertRulesHandler);
+
+  return route;
+}
