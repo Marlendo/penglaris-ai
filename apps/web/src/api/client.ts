@@ -68,6 +68,21 @@ const ERROR_MAP: Record<string, MappedError> = {
     field: 'email',
     kind: 'validation',
   },
+  ORG_NAME_REQUIRED: {
+    message: 'Nama organisasi wajib diisi.',
+    field: 'name',
+    kind: 'validation',
+  },
+  ORGANIZATION_NAME_INVALID: {
+    message: 'Nama organisasi belum valid. Gunakan nama lain.',
+    field: 'name',
+    kind: 'validation',
+  },
+  ORGANIZATION_EXISTS: {
+    message: 'Organisasi dengan nama itu sudah ada. Pilih nama lain.',
+    field: 'name',
+    kind: 'validation',
+  },
   ACCOUNT_NOT_ACTIVATED: {
     message: 'Akun Anda belum diaktifkan. Periksa email untuk tautan aktivasi.',
     kind: 'not-activated',

@@ -1,8 +1,11 @@
 import type { RouteObject } from 'react-router';
 import { AppShell } from '../components/AppShell';
+import { ProtectedLayout } from '../components/ProtectedLayout';
 import { NotFoundState, RouteErrorState } from '../components/States';
 import { HomePage } from '../pages/HomePage';
 import { AboutPage } from '../pages/AboutPage';
+import { DashboardPage } from '../pages/DashboardPage';
+import { OrganizationsPage } from '../pages/OrganizationsPage';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import {
@@ -30,6 +33,15 @@ export const routeObjects: RouteObject[] = [
       { path: 'auth/activate/:code', element: <ActivateCodePage /> },
       { path: 'auth/login-required', element: <LoginRequiredPage /> },
       { path: '*', element: <NotFoundState /> },
+    ],
+  },
+  {
+    path: '/',
+    element: <ProtectedLayout />,
+    errorElement: <RouteErrorState />,
+    children: [
+      { path: 'dashboard', element: <DashboardPage /> },
+      { path: 'organizations', element: <OrganizationsPage /> },
     ],
   },
 ];

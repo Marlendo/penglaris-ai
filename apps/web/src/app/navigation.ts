@@ -10,3 +10,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
 ] as const;
 
 export const PRODUCT_NAME = 'Penglaris AI';
+
+/** Tujuan redirect bila AuthProvider menyatakan belum masuk. */
+export const UNAUTHENTICATED_REDIRECT = '/auth/login';
+
+/**
+ * Satu konfigurasi menu shell terproteksi, mengikuti pola `top.menu.tsx` lama
+ * (dashboard di urutan pertama). Item lain menyusul saat area fitur diport;
+ * menu tidak menampilkan tautan ke halaman yang belum tersedia.
+ */
+export const APP_NAV_ITEMS: readonly NavItem[] = [
+  { to: '/dashboard', label: 'Dasbor' },
+  { to: '/organizations', label: 'Organisasi' },
+] as const;
