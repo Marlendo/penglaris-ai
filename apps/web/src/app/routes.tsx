@@ -16,6 +16,7 @@ import { SettingsPage } from '../pages/SettingsPage';
 import { SetsContentPage } from '../pages/SetsContentPage';
 import { AutopostSettingsPage } from '../pages/AutopostSettingsPage';
 import { BillingPage } from '../pages/BillingPage';
+import { WebhooksSettingsPage } from '../pages/WebhooksSettingsPage';
 import { DesignerDetailPage } from '../pages/DesignerDetailPage';
 import { DesignerListPage } from '../pages/DesignerListPage';
 import { AiSettingsPage } from '../pages/AiSettingsPage';
@@ -81,6 +82,7 @@ export const routeObjects: RouteObject[] = [
       { path: 'settings/ai/llm-providers', element: <AiSettingsPage /> },
       { path: 'settings/shortlinks', element: <ShortlinksSettingsPage /> },
       { path: 'settings/autopost', element: <AutopostSettingsPage /> },
+      { path: 'settings/webhooks', element: <WebhooksSettingsPage /> },
       { path: 'settings/channels', element: <ChannelsPage /> },
       { path: 'organizations', element: <OrganizationsPage /> },
     ],
