@@ -18,6 +18,8 @@ import { AutopostSettingsPage } from '../pages/AutopostSettingsPage';
 import { BillingPage } from '../pages/BillingPage';
 import { WebhooksSettingsPage } from '../pages/WebhooksSettingsPage';
 import { StorageAuditPage } from '../pages/StorageAuditPage';
+import { StorageSettingsPage } from '../pages/StorageSettingsPage';
+import { StorageProvidersPage } from '../pages/StorageProvidersPage';
 import { CommentsPage } from '../pages/CommentsPage';
 import { BroadcastSettingsPage } from '../pages/BroadcastSettingsPage';
 import { DevelopersHubPage } from '../pages/DevelopersHubPage';
@@ -102,6 +104,8 @@ export const routeObjects: RouteObject[] = [
       { path: 'settings/shortlinks', element: <ShortlinksSettingsPage /> },
       { path: 'settings/autopost', element: <AutopostSettingsPage /> },
       { path: 'settings/webhooks', element: <WebhooksSettingsPage /> },
+      { path: 'settings/storage', element: <StorageSettingsPage /> },
+      { path: 'settings/storage/providers', element: <StorageProvidersPage /> },
       { path: 'settings/storage/audit', element: <StorageAuditPage /> },
       { path: 'settings/broadcast', element: <BroadcastSettingsPage /> },
       { path: 'settings/developers', element: <DevelopersHubPage /> },

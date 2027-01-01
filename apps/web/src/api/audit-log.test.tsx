@@ -190,8 +190,8 @@ describe('4 state termasuk 403 manusiawi & route terdaftar', () => {
     );
     const paths = (group?.children || []).map((c) => c.path);
     expect(paths).toContain('settings/storage/audit');
-    expect(paths).not.toContain('settings/storage');
-    expect(paths).not.toContain('settings/storage/providers');
+    expect(paths).toContain('settings/storage');
+    expect(paths).toContain('settings/storage/providers');
     expect(paths).not.toContain('settings/storage/usage');
     const settings = await Bun.file(new URL('../pages/SettingsPage.tsx', import.meta.url)).text();
     expect(settings).toContain('to="/settings/storage/audit"');
