@@ -2,4 +2,5 @@
 
 | Actor | NNNN | SessionID | Status |
 |---|---|---|---|
-| (belum ada spawn sub-agent) | 0001 | - | - |
+| sub-agent-dev-be-postmill | 0001 | ses_d2f653b90ffeFwZ759QStIghfs | active — Phase 1-2 scaffold apps/api + packages/db + packages/domain |
+| sub-agent-dev-fe-postmill | 0001 | ses_d2f653b8fffeVef6QNvfCNP21b | active — Phase 1 scaffold apps/web Vite React |
