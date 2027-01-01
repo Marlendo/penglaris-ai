@@ -1,6 +1,13 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { postApi, POST_STATE_LABELS, type Post } from '../api/posts';
+import {
+  formatPostDate,
+  postApi,
+  POST_STATE_LABELS,
+  type CreatePostInput,
+  type ListStateFilter,
+  type Post,
+} from '../api/posts';
 import { useOrganizations } from '../auth/OrgProvider';
 import { CalendarMonth } from '../components/posts/CalendarMonth';
 import { PostForm } from '../components/posts/PostForm';
@@ -14,10 +21,9 @@ import { usePostQuery } from '../hooks/use-post-query';
 
 const STATE_OPTIONS = [
   { value: '', label: 'Semua status' },
-  { value: 'DRAFT', label: 'Draf' },
-  { value: 'QUEUE', label: 'Terjadwal' },
-  { value: 'PUBLISHED', label: 'Terbit' },
-  { value: 'ERROR', label: 'Gagal terbit' },
+  { value: 'draft', label: 'Draf' },
+  { value: 'scheduled', label: 'Terjadwal' },
+  { value: 'published', label: 'Terbit' },
 ] as const;
 
 function pad(n: number): string {
@@ -76,7 +82,10 @@ export function PostsPage() {
   const range = monthRange(month);
 
   const loadList = useCallback(
-    () => postApi.list(stateFilter ? { state: stateFilter } : undefined),
+    () =>
+      postApi.list(
+        stateFilter ? { state: stateFilter as ListStateFilter } : undefined,
+      ),
     [stateFilter],
   );
   const loadCalendar = useCallback(
@@ -93,7 +102,7 @@ export function PostsPage() {
     document.getElementById('post-content')?.focus();
   };
 
-  const createPost = async (payload: Parameters<typeof postApi.create>[0]) => {
+  const createPost = async (payload: CreatePostInput) => {
     await postApi.create(payload);
     setFormKey((n) => n + 1);
     await list.refetch();
@@ -194,15 +203,7 @@ export function PostsPage() {
                         <Badge>{POST_STATE_LABELS[post.state]}</Badge>
                       </div>
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-3 text-xs text-ink-muted">
-                        <span>
-                          {post.publishAt
-                            ? new Intl.DateTimeFormat('id-ID', {
-                                dateStyle: 'medium',
-                                timeStyle: 'short',
-                              }).format(new Date(post.publishAt))
-                            : 'Belum dijadwalkan'}
-                          {post.channelName ? ` · ${post.channelName}` : ''}
-                        </span>
+                        <span>{formatPostDate(post.publishDate)}</span>
                         <Link
                           to={`/posts/post/${encodeURIComponent(post.id)}`}
                           className="min-h-11 inline-flex items-center font-semibold text-brand-ink hover:underline"
@@ -300,6 +301,7 @@ export function PostsPage() {
           <div className="mt-5">
             <PostForm
               key={formKey}
+              mode="create"
               submitLabel="Simpan postingan"
               onSubmit={createPost}
             />

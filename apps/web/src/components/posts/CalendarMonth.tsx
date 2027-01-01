@@ -120,7 +120,7 @@ export function CalendarMonth({
           ) : (
             <ul className="grid gap-3 sm:grid-cols-2">
               {dayPosts.map((post) => (
-                <li key={post.id || `${post.publishAt}-${post.content}`}>
+                <li key={post.id || `${post.publishDate}-${post.content}`}>
                   <button
                     type="button"
                     onClick={() => onSelectPost(post)}

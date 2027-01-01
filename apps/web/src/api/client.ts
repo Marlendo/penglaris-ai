@@ -19,7 +19,7 @@ export interface ApiEnvelope<T> {
 }
 
 export type AuthField = 'email' | 'password' | 'name';
-export type MappedField = AuthField | 'content' | 'publishAt' | 'title';
+export type MappedField = AuthField | 'content' | 'publishDate' | 'title' | 'integrationId';
 
 export function isAuthField(field: MappedField | undefined): field is AuthField {
   return field === 'email' || field === 'password' || field === 'name';
@@ -96,18 +96,23 @@ const ERROR_MAP: Record<string, MappedError> = {
     kind: 'validation',
   },
   POST_TITLE_TOO_LONG: {
-    message: 'Judul terlalu panjang. Gunakan maksimal 200 karakter.',
+    message: 'Judul terlalu panjang. Gunakan maksimal 255 karakter.',
     field: 'title',
     kind: 'validation',
   },
-  POST_PUBLISH_AT_REQUIRED: {
+  POST_PUBLISH_DATE_REQUIRED: {
     message: 'Tentukan waktu terbit untuk postingan yang dijadwalkan.',
-    field: 'publishAt',
+    field: 'publishDate',
     kind: 'validation',
   },
   INVALID_PUBLISH_DATE: {
     message: 'Waktu terbit belum valid. Pilih tanggal dan jam yang benar.',
-    field: 'publishAt',
+    field: 'publishDate',
+    kind: 'validation',
+  },
+  POST_INTEGRATION_REQUIRED: {
+    message: 'Pilih channel terlebih dahulu sebelum menyimpan postingan.',
+    field: 'integrationId',
     kind: 'validation',
   },
   INVALID_POST_STATE: {
@@ -155,7 +160,7 @@ const ERROR_MAP: Record<string, MappedError> = {
     kind: 'network',
   },
   NOT_FOUND: {
-    message: 'Layanan ini belum tersedia saat ini. Coba lagi nanti.',
+    message: 'Data yang Anda cari tidak ditemukan atau sudah tidak tersedia. Muat ulang lalu coba lagi.',
     kind: 'server',
   },
   SERVER_ERROR: {

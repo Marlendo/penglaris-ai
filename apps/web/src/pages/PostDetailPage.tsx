@@ -7,7 +7,7 @@ import {
   postApi,
   POST_STATE_LABELS,
   type Post,
-  type PostInput,
+  type UpdatePostInput,
 } from '../api/posts';
 import { PostForm } from '../components/posts/PostForm';
 import { Badge, LinkButton } from '../components/ui/button';
@@ -59,7 +59,7 @@ export function PostDetailPage() {
 
   const retry = () => setAttempt((n) => n + 1);
 
-  const handleUpdate = async (payload: PostInput) => {
+  const handleUpdate = async (payload: UpdatePostInput) => {
     if (!id) return;
     setActionError(null);
     setBusy('save');
@@ -76,12 +76,12 @@ export function PostDetailPage() {
     }
   };
 
-  const handleTransition = async (state: 'DRAFT' | 'QUEUE') => {
+  const handleTransition = async (patch: UpdatePostInput) => {
     if (!id) return;
     setActionError(null);
     setBusy('transition');
     try {
-      await postApi.update(id, { state });
+      await postApi.update(id, patch);
       const fresh = await loadPost();
       setPost(fresh);
     } catch (err) {
@@ -175,14 +175,8 @@ export function PostDetailPage() {
             <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm text-ink-muted">
               <div>
                 <dt className="font-semibold text-ink">Waktu terbit</dt>
-                <dd>{formatPostDate(post.publishAt)}</dd>
+                <dd>{formatPostDate(post.publishDate)}</dd>
               </div>
-              {post.channelName && (
-                <div>
-                  <dt className="font-semibold text-ink">Channel</dt>
-                  <dd>{post.channelName}</dd>
-                </div>
-              )}
             </dl>
           </header>
 
@@ -218,26 +212,34 @@ export function PostDetailPage() {
               aria-label="Tindakan postingan"
               className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-nav p-5 shadow-panel"
             >
-              <Button
-                disabled={busy !== null}
-                onClick={() => {
-                  setActionError(null);
-                  setEditing(true);
-                }}
-              >
-                Ubah postingan
-              </Button>
-              {getStateActions(post).map((action) => (
-                <Button
-                  key={action.state}
-                  secondary
-                  disabled={busy !== null}
-                  loading={busy === 'transition'}
-                  onClick={() => handleTransition(action.state)}
-                >
-                  {action.label}
-                </Button>
-              ))}
+              {post.state === 'PUBLISHED' || post.state === 'PUBLISHING' ? (
+                <p className="text-sm leading-6 text-ink-muted">
+                  Postingan yang sudah terbit tidak dapat diubah atau dipindahkan statusnya.
+                </p>
+              ) : (
+                <>
+                  <Button
+                    disabled={busy !== null}
+                    onClick={() => {
+                      setActionError(null);
+                      setEditing(true);
+                    }}
+                  >
+                    Ubah postingan
+                  </Button>
+                  {getStateActions(post).map((action) => (
+                    <Button
+                      key={action.label}
+                      secondary
+                      disabled={busy !== null}
+                      loading={busy === 'transition'}
+                      onClick={() => handleTransition(action.patch)}
+                    >
+                      {action.label}
+                    </Button>
+                  ))}
+                </>
+              )}
               <Button
                 danger
                 disabled={busy !== null}
@@ -268,6 +270,7 @@ export function PostDetailPage() {
                 Ubah postingan
               </h2>
               <PostForm
+                mode="edit"
                 initial={post}
                 submitLabel="Simpan perubahan"
                 onSubmit={handleUpdate}
@@ -301,7 +304,7 @@ export function PostDetailPage() {
                   <p className="font-bold text-ink">{summaryTitle}</p>
                   <p className="mt-1 text-ink-muted">
                     Status: {POST_STATE_LABELS[post.state]} · Waktu terbit:{' '}
-                    {formatPostDate(post.publishAt)}
+                    {formatPostDate(post.publishDate)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-3">
