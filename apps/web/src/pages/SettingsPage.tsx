@@ -15,6 +15,7 @@ import { EmptyState } from '../components/ui/empty-state';
 import { Button } from '../components/ui/form/button';
 import { Input } from '../components/ui/form/input';
 import { PageSkeleton } from '../components/States';
+import { ApiKeysSection } from '../components/settings/ApiKeysSection';
 import { useMe } from '../auth/AuthProvider';
 import { useOrganizations } from '../auth/OrgProvider';
 import {
@@ -637,9 +638,20 @@ export function SettingsPage({ initialTab = 'profile' }: { initialTab?: Settings
         >
           Pengaturan AI
         </Link>
+        <Link
+          to="/settings/shortlinks"
+          className="inline-flex min-h-11 items-center rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink-muted hover:bg-hover hover:text-ink"
+        >
+          Tautan pendek
+        </Link>
       </nav>
 
-      {initialTab === 'profile' && <ProfileSection />}
+      {initialTab === 'profile' && (
+        <>
+          <ProfileSection />
+          <ApiKeysSection />
+        </>
+      )}
       {initialTab === 'team' && <MembersSection />}
       {initialTab === 'subscription' && <SubscriptionSection />}
     </div>
