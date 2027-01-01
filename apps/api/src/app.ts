@@ -26,6 +26,7 @@ import { createApiKeyRoute } from './routes/api-keys';
 import { createAnnouncementsRoute } from './routes/announcements';
 import { createDesignRoute } from './routes/designs';
 import { createAutopostRoute } from './routes/autopost';
+import { createWebhookRoute } from './routes/webhooks';
 import { NotificationService } from './services/notification-service';
 import { AuthService } from './services/auth-service';
 import { OrganizationService } from './services/organization-service';
@@ -67,6 +68,7 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createAnnouncementsRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createAutopostRoute({ db, jwtSecret: deps.jwtSecret }));
+  app.route('/', createWebhookRoute({ db, jwtSecret: deps.jwtSecret }));
 
   app.notFound((c: AppContext) =>
     failure(c, 404, 'NOT_FOUND', 'Halaman atau layanan yang Anda cari tidak ditemukan.'),
