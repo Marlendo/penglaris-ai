@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { and, eq, isNull } from 'drizzle-orm';
+import { z } from 'zod';
 import { AppError } from '@penglaris/domain';
 import type { LocalDbClient } from '@penglaris/db';
 import { featuredProviders, integrations } from '@penglaris/db';
@@ -7,95 +8,58 @@ import type { AppEnv } from '../lib/context';
 import { success } from '../lib/envelope';
 import { authGuard } from '../middleware/auth-guard';
 import { resolveOrgContext } from '../lib/org-context';
-import { CHANNEL_ENV_MAPPINGS } from '../lib/channel-env-map';
 import {
-  assertProviderWritable,
-  PROVIDER_DOMAINS,
-  type ProviderDomain,
-  type ProviderStatus,
-} from '../lib/provider-lifecycle';
+  CATALOG_DOMAINS,
+  UnifiedProviderCatalogService,
+  type CatalogDomain,
+} from '../services/unified-provider-catalog-service';
 
-interface CatalogEntry {
-  providerId: string;
-  domain: ProviderDomain;
-  status: ProviderStatus;
-  featured: boolean;
-  sortOrder: number;
-}
+const querySchema = z.object({
+  // `?domain=` (kosong) diperlakukan sama seperti tanpa domain (controller :30).
+  domain: z.enum(CATALOG_DOMAINS).or(z.literal('')).optional()
+    .transform((value) => (value ? (value as CatalogDomain) : undefined)),
+}).strict();
 
-export function createProviderRoute(deps: { db: LocalDbClient; jwtSecret?: string }) {
+/**
+ * Katalog terpadu read-only (phase 4ah). Gate auth-only mengikuti
+ * `ProvidersController.catalog` (`providers.controller.ts:38-41`), domain tak
+ * dikenal → 400 (`:30-36`), tanpa `?domain=` → semua domain
+ * (`provider-catalog.service.ts:36`). Tanpa RBAC/billing, tanpa outbound,
+ * tanpa kredensial.
+ */
+export function createProviderRoute(deps: {
+  db: LocalDbClient;
+  jwtSecret?: string;
+  catalogService?: UnifiedProviderCatalogService;
+}) {
   const route = new Hono<AppEnv>();
   const requireAuth = authGuard({ db: deps.db, jwtSecret: deps.jwtSecret });
+  const catalog = deps.catalogService ?? new UnifiedProviderCatalogService();
 
-  // Katalog read-only terautentikasi (AGENTS.md: GET /providers/catalog?domain=,
-  // unknown domain → 400). Status lifecycle minimum: 'active' — status
-  // preview/deprecated/retired hidup di paket provider lama, bukan di schema DB.
   route.get('/providers/catalog', requireAuth, async (c) => {
-    const requested = c.req.query('domain');
-    if (requested && !PROVIDER_DOMAINS.includes(requested as ProviderDomain)) {
+    const parsed = querySchema.safeParse(c.req.query());
+    if (!parsed.success) {
       throw new AppError(400, 'VALIDATION_ERROR', 'Domain provider tidak dikenali.');
     }
-    const domainFilter = requested as ProviderDomain | undefined;
     const orgId = c.get('orgId') ?? (await resolveOrgContext(c, deps.db).catch(() => undefined));
-
-    const entries = new Map<string, CatalogEntry>();
-    const upsert = (entry: CatalogEntry) => {
-      const key = `${entry.domain}/${entry.providerId}`;
-      const existing = entries.get(key);
-      if (!existing || (entry.featured && !existing.featured)) {
-        entries.set(key, entry);
-      }
-    };
-
-    const featuredRows = deps.db.select().from(featuredProviders).all();
-    for (const row of featuredRows) {
-      if (!PROVIDER_DOMAINS.includes(row.domain as ProviderDomain)) continue;
-      if (domainFilter && row.domain !== domainFilter) continue;
-      upsert({
-        providerId: row.providerId,
-        domain: row.domain as ProviderDomain,
-        status: 'active',
-        featured: true,
-        sortOrder: row.sortOrder,
-      });
-    }
-
-    if (!domainFilter || domainFilter === 'social') {
-      for (const mapping of CHANNEL_ENV_MAPPINGS) {
-        upsert({
-          providerId: mapping.identifier,
-          domain: 'social',
-          status: 'active',
-          featured: false,
-          sortOrder: 0,
-        });
-      }
-      if (orgId) {
-        const connected = deps.db
-          .select({ providerIdentifier: integrations.providerIdentifier })
-          .from(integrations)
-          .where(and(eq(integrations.organizationId, orgId), isNull(integrations.deletedAt)))
-          .all();
-        for (const row of connected) {
-          upsert({
-            providerId: row.providerIdentifier,
-            domain: 'social',
-            status: 'active',
-            featured: false,
-            sortOrder: 0,
-          });
-        }
+    const featured = new Map<string, number>();
+    for (const row of deps.db.select().from(featuredProviders).all()) {
+      if ((CATALOG_DOMAINS as readonly string[]).includes(row.domain)) {
+        featured.set(`${row.domain}/${row.providerId}`, row.sortOrder);
       }
     }
+    const connectedSocialIds = orgId
+      ? deps.db
+        .select({ providerIdentifier: integrations.providerIdentifier })
+        .from(integrations)
+        .where(and(eq(integrations.organizationId, orgId), isNull(integrations.deletedAt)))
+        .all()
+        .map((row) => row.providerIdentifier)
+      : [];
 
-    const catalog = Array.from(entries.values())
-      .filter((entry) => {
-        assertProviderWritable(entry.status);
-        return true;
-      })
-      .sort((a, b) => b.sortOrder - a.sortOrder || a.providerId.localeCompare(b.providerId));
-
-    return success(c, { providers: catalog });
+    return success(c, {
+      providers: catalog.build(parsed.data.domain, { featured, connectedSocialIds }),
+    });
   });
 
   return route;
