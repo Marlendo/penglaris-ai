@@ -1,8 +1,9 @@
 import { and, asc, eq, gte, isNull, lte } from 'drizzle-orm';
 import { AppError } from '@penglaris/domain';
 import type { LocalDbClient, PostState } from '@penglaris/db';
-import { integrations, posts, tags, tagsPosts } from '@penglaris/db';
+import { files, integrations, posts, tags, tagsPosts } from '@penglaris/db';
 import { randomToken } from '../lib/crypto';
+import { parseTumblrMediaField } from '../lib/tumblr-media';
 import { assertSchedulableDate, assertTransition } from '../lib/post-state';
 
 export const MAX_WINDOW_DAYS = 92;
@@ -19,6 +20,8 @@ export interface CreatePostInput {
   intervalInDays?: number;
   group?: string;
   tagIds?: string[];
+  /** Format kanonik M1: JSON array ≤1 entri `["<fileId>"]` atau `[{id, alt?}]`. */
+  image?: string;
 }
 
 export interface UpdatePostInput {
@@ -31,6 +34,7 @@ export interface UpdatePostInput {
   delay?: number;
   intervalInDays?: number;
   tagIds?: string[];
+  image?: string;
 }
 
 export interface ListPostsQuery {
@@ -76,6 +80,25 @@ export class PostService {
       .get();
     if (!channel) {
       throw new AppError(404, 'NOT_FOUND', 'Channel tidak ditemukan.');
+    }
+  }
+
+  /** M1: validasi kanonik + keanggotaan file scoped org saat attach (bukan pengganti validasi publish). */
+  private assertMediaAttachment(orgId: string, raw: string): void {
+    let parsed;
+    try {
+      parsed = parseTumblrMediaField(raw);
+    } catch {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Format lampiran media tidak valid.');
+    }
+    if (!parsed) return;
+    const row = this.db
+      .select({ id: files.id })
+      .from(files)
+      .where(and(eq(files.id, parsed.fileId), eq(files.organizationId, orgId), isNull(files.deletedAt)))
+      .get();
+    if (!row) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Berkas media tidak ditemukan di organisasi ini.');
     }
   }
 
@@ -140,6 +163,7 @@ export class PostService {
   create(orgId: string, userId: string, input: CreatePostInput) {
     this.assertIntegration(orgId, input.integrationId);
     if (input.tagIds) this.assertTags(orgId, input.tagIds);
+    if (input.image !== undefined) this.assertMediaAttachment(orgId, input.image);
 
     const state = input.type === 'draft' ? 'DRAFT' : 'QUEUE';
     const publishDate =
@@ -161,6 +185,7 @@ export class PostService {
         delay: input.delay ?? 0,
         group: input.group ?? randomToken(8),
         intervalInDays: input.intervalInDays,
+        image: input.image,
         createdById: userId,
         creationMethod: 'WEB',
       })
@@ -235,6 +260,7 @@ export class PostService {
   patch(orgId: string, id: string, input: UpdatePostInput) {
     const existing = this.scopedPost(orgId, id);
     if (input.tagIds) this.assertTags(orgId, input.tagIds);
+    if (input.image !== undefined) this.assertMediaAttachment(orgId, input.image);
 
     let targetState: PostState = existing.state;
     if (input.state) {
@@ -268,6 +294,7 @@ export class PostService {
         state: targetState,
         delay: input.delay,
         intervalInDays: input.intervalInDays,
+        image: input.image,
       })
       .where(and(eq(posts.id, id), eq(posts.organizationId, orgId), isNull(posts.deletedAt)))
       .run();

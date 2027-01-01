@@ -195,6 +195,28 @@ export class FileService {
       .map(toMetadata);
   }
 
+  /**
+   * Resolusi scoped org untuk publish media (M1/M3): metadata DB dulu
+   * (termasuk cek prefix `<orgId>/` pada `row.path` dan plafon ukuran
+   * pre-read), BARU `readBlob`, lalu equality byteLength === fileSize.
+   * Dipakai internal publisher; tidak pernah mengekspos `path` ke HTTP.
+   */
+  async loadScopedBytesForPublish(orgId: string, id: string, maxBytes: number) {
+    const row = this.scopedFile(orgId, id);
+    if (!row.path.startsWith(`${orgId}/`)) {
+      throw new Error('path scope mismatch');
+    }
+    if (!Number.isFinite(maxBytes) || maxBytes <= 0) throw new Error('invalid size cap');
+    if (row.fileSize <= 0 || row.fileSize > maxBytes) {
+      throw new Error('file size exceeds milestone cap');
+    }
+    const bytes = await readBlob(row.path);
+    if (!bytes || bytes.byteLength !== row.fileSize) {
+      throw new Error('blob size drift');
+    }
+    return { row, bytes };
+  }
+
   get(orgId: string, id: string) {
     return toMetadata(this.scopedFile(orgId, id));
   }

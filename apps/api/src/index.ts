@@ -25,7 +25,7 @@ const notificationService = new NotificationService(db);
 const webhookDispatcher = new WebhookDispatchService(db, process.env.JWT_SECRET);
 const app = createApp({ db, notificationService, webhookDispatcher });
 
-// Publisher produksi Tumblr teks-saja: TANPA fetchImpl/resolveImpl (S7/P1-3).
+// Publisher produksi Tumblr (teks + foto tunggal): TANPA fetchImpl/resolveImpl (S7/P1-3/M8).
 const credentialsService = new ChannelCredentialsService(db, process.env.ENCRYPTION_KEY);
 const publisher = new TumblrPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY, credentialsService });
 const runner = new JobRunner({

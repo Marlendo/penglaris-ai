@@ -25,6 +25,7 @@ const createPostSchema = z
     intervalInDays: z.number().int().min(1).max(365).optional(),
     group: z.string().max(128).optional(),
     tagIds,
+    image: z.string().max(2048).optional(),
   })
   .strict();
 
@@ -39,6 +40,7 @@ const updatePostSchema = z
     delay: z.number().int().min(0).max(1440).optional(),
     intervalInDays: z.number().int().min(1).max(365).optional(),
     tagIds,
+    image: z.string().max(2048).optional(),
   })
   .strict();
 

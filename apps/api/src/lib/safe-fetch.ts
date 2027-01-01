@@ -75,6 +75,13 @@ export type SafeFetchInit = RequestInit & {
   ipFamily?: SafeFetchIpFamily;
   allowLoopbackHttp?: boolean;
   maxBytes?: number;
+  /**
+   * Opt-in (default true): `false` mengembalikan semua 3xx apa adanya
+   * tanpa mengikuti redirect, termasuk 307/308 same-origin untuk POST
+   * (keputusan PM M8 untuk publish Tumblr). Tidak mengubah perilaku
+   * pemanggil lain yang tidak menyetel opsi ini.
+   */
+  followRedirects?: boolean;
 };
 
 function envMs(value: string | undefined, fallback: number): number {
@@ -301,6 +308,7 @@ export async function safeFetch(
       ipFamily: _ipFamily,
       allowLoopbackHttp: _allowLoopbackHttp,
       maxBytes: _maxBytes,
+      followRedirects: _followRedirects,
       ...requestInit
     } = currentInit ?? {};
 
@@ -361,8 +369,13 @@ export async function safeFetch(
         // S2: kebijakan default aman.
         // - non-idempoten: 301/302/303 tidak diikuti; 307/308 hanya same-origin.
         // - idempoten: ikuti, tetapi header sensitif & body tidak ikut lintas origin.
+        // - M8: `followRedirects: false` (opt-in publisher Tumblr) mematikan
+        //   seluruh follow, termasuk 307/308 same-origin; tanggapan 3xx
+        //   dikembalikan apa adanya dan gagal di lapis egress.
         let follow = true;
-        if (nonIdempotent) {
+        if (init?.followRedirects === false) {
+          follow = false;
+        } else if (nonIdempotent) {
           if (response.status === 307 || response.status === 308) {
             follow = !crossOrigin;
           } else {
