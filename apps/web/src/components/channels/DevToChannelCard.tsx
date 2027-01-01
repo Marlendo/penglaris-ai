@@ -1,11 +1,10 @@
-import { Badge } from '../ui/button';
-import { Button } from '../ui/form/button';
-import { PageSkeleton } from '../States';
-import { SettingsErrorBox } from '../settings-config/SettingsErrorBox';
 import {
-  findIntegrationByProvider,
-  type IntegrationDisplay,
-} from '../../api/integrations';
+  DirectApiKeyChannelCard,
+  DirectApiKeyChannelCardView,
+  type DirectApiKeyCardSpec,
+  type DirectApiKeyChannelCardViewProps,
+} from './DirectApiKeyChannelCard';
+import type { IntegrationDisplay } from '../../api/integrations';
 import type { QueryState } from '../../hooks/use-post-query';
 
 /** Identifier persis dari `devto-publisher.ts` (G3 direct API-key). */
@@ -18,60 +17,20 @@ export const DEVTO_API_KEY_COPY =
 export const DEVTO_NOT_CONNECTED_COPY =
   'Belum ada integrasi Dev.to. Tambahkan channel dengan API key Dev.to pada formulir Tambah channel yang sudah tersedia.';
 
-export interface DevToChannelCardViewProps {
-  status: QueryState;
-  error: string | null;
-  onRetry: () => void;
-  /** Status terhubung murni dari metadata integrations 4c. */
-  connectedChannel: IntegrationDisplay | null;
-  onFocusAddChannel: () => void;
-}
+export const DEVTO_DIRECT_SPEC: DirectApiKeyCardSpec = {
+  identifier: DEVTO_PROVIDER_IDENTIFIER,
+  displayName: 'Dev.to',
+  headingId: 'hubungkan-devto',
+  capabilityCopy: DEVTO_CAPABILITY_COPY,
+  credentialCopy: DEVTO_API_KEY_COPY,
+  notConnectedCopy: DEVTO_NOT_CONNECTED_COPY,
+};
 
-/** Kartu Dev.to API-key statis: tanpa OAuth, tanpa form kredensial baru. */
-export function DevToChannelCardView({
-  status, error, onRetry, connectedChannel, onFocusAddChannel,
-}: DevToChannelCardViewProps) {
-  return (
-    <section
-      aria-labelledby="hubungkan-devto"
-      className="space-y-4 rounded-xl border border-line bg-panel p-5 shadow-panel"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="space-y-1">
-          <h3 id="hubungkan-devto" className="text-base font-bold text-ink">Dev.to</h3>
-          <p className="text-xs leading-5 text-ink-muted">{DEVTO_CAPABILITY_COPY}</p>
-        </div>
-        {connectedChannel && (
-          <Badge tone={connectedChannel.statusText === 'Aktif' ? 'positive' : 'brand'}>
-            {connectedChannel.statusText}
-          </Badge>
-        )}
-      </div>
+export type DevToChannelCardViewProps = Omit<DirectApiKeyChannelCardViewProps, 'spec'>;
 
-      {status === 'loading' && <PageSkeleton />}
-      {status === 'error' && (
-        <SettingsErrorBox
-          message={error || 'Daftar channel belum dapat dimuat.'}
-          onRetry={onRetry}
-        />
-      )}
-
-      {connectedChannel && (
-        <p className="text-sm text-ink-muted">
-          {connectedChannel.label} · {connectedChannel.tokenText}
-        </p>
-      )}
-
-      {(status === 'empty' || (status === 'ready' && !connectedChannel)) && (
-        <div className="space-y-3">
-          <p className="text-xs leading-5 text-ink-muted">{DEVTO_NOT_CONNECTED_COPY}</p>
-          <Button secondary onClick={onFocusAddChannel}>Tambah channel</Button>
-        </div>
-      )}
-
-      <p className="text-xs leading-5 text-ink-muted">{DEVTO_API_KEY_COPY}</p>
-    </section>
-  );
+/** Kompatibilitas penuh kartu Dev.to 833ae5c4 di atas kartu direct generik. */
+export function DevToChannelCardView(props: DevToChannelCardViewProps) {
+  return <DirectApiKeyChannelCardView spec={DEVTO_DIRECT_SPEC} {...props} />;
 }
 
 export function DevToChannelCard({
@@ -83,13 +42,13 @@ export function DevToChannelCard({
   channels: readonly IntegrationDisplay[];
   onFocusAddChannel: () => void;
 }) {
-  const connectedChannel = findIntegrationByProvider(channels, DEVTO_PROVIDER_IDENTIFIER);
   return (
-    <DevToChannelCardView
+    <DirectApiKeyChannelCard
+      spec={DEVTO_DIRECT_SPEC}
       status={status}
       error={error}
       onRetry={onRetry}
-      connectedChannel={connectedChannel}
+      channels={channels}
       onFocusAddChannel={onFocusAddChannel}
     />
   );

@@ -31,6 +31,7 @@ import { DevToChannelCard } from '../components/channels/DevToChannelCard';
 import { MastodonConnectCard } from '../components/channels/MastodonConnectCard';
 import { G2InstanceConnectCard } from '../components/channels/G2InstanceConnectCard';
 import { FacebookConnectCard } from '../components/channels/FacebookConnectCard';
+import { HashnodeChannelCard } from '../components/channels/HashnodeChannelCard';
 
 function GeneralError({
   message,
@@ -485,6 +486,13 @@ export function ChannelsPage() {
             onIntegrationsRetry={integrationsQuery.retry}
             channels={integrationsQuery.channels}
             onFocusConfigForm={focusConfigForm}
+          />
+          <HashnodeChannelCard
+            status={integrationsQuery.status}
+            error={integrationsQuery.error?.message || null}
+            onRetry={integrationsQuery.retry}
+            channels={integrationsQuery.channels}
+            onFocusAddChannel={focusForm}
           />
           <DevToChannelCard
             status={integrationsQuery.status}
