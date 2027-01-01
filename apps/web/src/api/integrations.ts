@@ -25,6 +25,8 @@ export interface IntegrationDisplay {
   label: string;
   statusText: 'Aktif' | 'Nonaktif';
   tokenText: 'Token tersimpan' | 'Token belum tersimpan';
+  /** Hanya untuk pencocokan penyedia (mis. tumblr), bukan judul tampilan. */
+  providerIdentifier?: string;
 }
 
 const KNOWN_PROVIDERS: Record<string, string> = {
@@ -62,6 +64,7 @@ export function toIntegrationDisplay(raw: Integration): IntegrationDisplay {
     label: name || (identifier ? prettifyProviderIdentifier(identifier) : 'Channel'),
     statusText: raw.disabled ? 'Nonaktif' : 'Aktif',
     tokenText: raw.hasToken ? 'Token tersimpan' : 'Token belum tersimpan',
+    ...(identifier ? { providerIdentifier: identifier } : {}),
   };
 }
 

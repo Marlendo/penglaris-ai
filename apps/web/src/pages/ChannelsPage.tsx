@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { FormProvider, useForm, type SubmitHandler } from 'react-hook-form';
 import { ApiError } from '../api/client';
 import {
@@ -25,6 +25,7 @@ import { Button } from '../components/ui/form/button';
 import { Input } from '../components/ui/form/input';
 import { Select } from '../components/ui/form/select';
 import { PageSkeleton } from '../components/States';
+import { TumblrConnectCard } from '../components/channels/TumblrConnectCard';
 
 function GeneralError({
   message,
@@ -214,8 +215,13 @@ function ChannelCreateForm({
   );
 }
 
-function ChannelConfigSection() {
-  const query = useChannelConfigQuery();
+function ChannelConfigSection({
+  query,
+  formSectionRef,
+}: {
+  query: ReturnType<typeof useChannelConfigQuery>;
+  formSectionRef: RefObject<HTMLDivElement | null>;
+}) {
   const form = useForm<CreateConfigFormValues>({
     defaultValues: {
       identifier: '',
@@ -323,6 +329,7 @@ function ChannelConfigSection() {
         </div>
 
         <aside
+          ref={formSectionRef}
           aria-labelledby="form-konfigurasi"
           className="rounded-xl border border-line bg-nav p-6 shadow-panel sm:p-7"
         >
@@ -379,11 +386,17 @@ function ChannelConfigSection() {
 
 export function ChannelsPage() {
   const integrationsQuery = useIntegrationQuery();
+  const configQuery = useChannelConfigQuery();
   const formSectionRef = useRef<HTMLDivElement | null>(null);
+  const configSectionRef = useRef<HTMLDivElement | null>(null);
 
   const focusForm = () => {
     formSectionRef.current?.scrollIntoView({ block: 'center' });
     document.getElementById('channel-name')?.focus();
+  };
+
+  const focusConfigForm = () => {
+    configSectionRef.current?.scrollIntoView({ block: 'center' });
   };
 
   return (
@@ -409,6 +422,14 @@ export function ChannelsPage() {
           <h2 id="daftar-channel" className="text-xl font-bold tracking-tight text-ink">
             Channel terhubung
           </h2>
+          <TumblrConnectCard
+            configStatus={configQuery.status}
+            configError={configQuery.error?.message || null}
+            onConfigRetry={configQuery.retry}
+            metadata={configQuery.metadata}
+            channels={integrationsQuery.channels}
+            onFocusConfigForm={focusConfigForm}
+          />
           {integrationsQuery.status === 'loading' && <PageSkeleton />}
           {integrationsQuery.status === 'error' && (
             <section role="alert" className="rounded-xl border border-line bg-panel p-6 shadow-panel sm:p-8">
@@ -469,7 +490,7 @@ export function ChannelsPage() {
         </aside>
       </section>
 
-      <ChannelConfigSection />
+      <ChannelConfigSection query={configQuery} formSectionRef={configSectionRef} />
     </div>
   );
 }

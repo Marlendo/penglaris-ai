@@ -26,6 +26,17 @@ export interface ChannelConfigDisplay {
   credentialText: string;
 }
 
+/** Metadata aman untuk kebutuhan OAuth org (tanpa clientId/clientSecret/additionalConfig). */
+export interface ChannelConfigMetadata {
+  id: string;
+  identifier: string;
+  name: string;
+  enabled: boolean;
+  redirectUri: string | null;
+  hasClientId: boolean;
+  hasClientSecret: boolean;
+}
+
 /** Bentuk aman untuk tampilan: tanpa id, identifier internal, clientId, clientSecret, atau additionalConfig. */
 export function toConfigDisplay(raw: ChannelConfig): ChannelConfigDisplay {
   const stored: string[] = [];
@@ -36,6 +47,53 @@ export function toConfigDisplay(raw: ChannelConfig): ChannelConfigDisplay {
     statusText: raw.enabled ? 'Aktif' : 'Nonaktif',
     credentialText: stored.length ? stored.join(' · ') : 'Belum ada kredensial tersimpan',
   };
+}
+
+function extractRawConfigs(payload: unknown): ChannelConfig[] {
+  const obj = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+  if (obj && !Array.isArray(obj.configs) && obj.data) {
+    return extractRawConfigs(obj.data);
+  }
+  const raw = Array.isArray(payload)
+    ? payload
+    : obj && Array.isArray(obj.configs)
+      ? obj.configs
+      : [];
+  return raw.filter(
+    (item): item is ChannelConfig =>
+      !!item &&
+      typeof item === 'object' &&
+      typeof (item as ChannelConfig).name === 'string' &&
+      typeof (item as ChannelConfig).identifier === 'string',
+  );
+}
+
+/** Metadata config org untuk pencocokan provider OAuth; id hanya dipakai sebagai configId. */
+export function normalizeConfigMetadata(payload: unknown): ChannelConfigMetadata[] {
+  return extractRawConfigs(payload).map((raw) => ({
+    id: raw.id,
+    identifier: raw.identifier,
+    name: raw.name,
+    enabled: Boolean(raw.enabled),
+    redirectUri: typeof raw.redirectUri === 'string' && raw.redirectUri.trim()
+      ? raw.redirectUri.trim()
+      : null,
+    hasClientId: Boolean(raw.hasClientId),
+    hasClientSecret: Boolean(raw.hasClientSecret),
+  }));
+}
+
+/** Satu config Tumblr org aktif dengan kredensial lengkap untuk authorize (jangan buat form baru). */
+export function findTumblrOAuthConfig(
+  metadata: readonly ChannelConfigMetadata[],
+): ChannelConfigMetadata | null {
+  return metadata.find(
+    (config) =>
+      config.identifier === 'tumblr' &&
+      config.enabled &&
+      config.hasClientId &&
+      config.hasClientSecret,
+  ) ?? null;
 }
 
 export function normalizeConfigs(payload: unknown): ChannelConfigDisplay[] {
@@ -115,6 +173,14 @@ export function mapConfigFieldError(error: ApiError): CreateConfigFieldErrors | 
 
 export const channelConfigApi = {
   list: () => apiRequest<unknown>('/channels/config').then(normalizeConfigs),
+  /** Satu permintaan /channels/config menghasilkan tampilan & metadata aman. */
+  listWithMetadata: (): Promise<{
+    configs: ChannelConfigDisplay[];
+    metadata: ChannelConfigMetadata[];
+  }> => apiRequest<unknown>('/channels/config').then((payload) => ({
+    configs: normalizeConfigs(payload),
+    metadata: normalizeConfigMetadata(payload),
+  })),
   create: (input: ReturnType<typeof buildCreateConfigInput>) =>
     apiRequest<unknown>('/channels/config', { method: 'POST', body: input }),
 };

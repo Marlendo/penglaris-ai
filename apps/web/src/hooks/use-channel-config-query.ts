@@ -3,6 +3,7 @@ import { ApiError } from '../api/client';
 import {
   channelConfigApi,
   type ChannelConfigDisplay,
+  type ChannelConfigMetadata,
 } from '../api/channel-configs';
 import type { QueryState } from './use-post-query';
 
@@ -10,6 +11,7 @@ import type { QueryState } from './use-post-query';
 export function useChannelConfigQuery() {
   const [status, setStatus] = useState<QueryState>('loading');
   const [configs, setConfigs] = useState<ChannelConfigDisplay[]>([]);
+  const [metadata, setMetadata] = useState<ChannelConfigMetadata[]>([]);
   const [error, setError] = useState<ApiError | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -17,11 +19,13 @@ export function useChannelConfigQuery() {
     setStatus('loading');
     setError(null);
     try {
-      const data = await channelConfigApi.list();
-      setConfigs(data);
-      setStatus(data.length ? 'ready' : 'empty');
+      const data = await channelConfigApi.listWithMetadata();
+      setConfigs(data.configs);
+      setMetadata(data.metadata);
+      setStatus(data.configs.length ? 'ready' : 'empty');
     } catch (err) {
       setConfigs([]);
+      setMetadata([]);
       setError(err instanceof ApiError ? err : new ApiError('NETWORK_ERROR', 0));
       setStatus('error');
     }
@@ -32,5 +36,5 @@ export function useChannelConfigQuery() {
   }, [refetch]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { status, configs, error, retry, refetch };
+  return { status, configs, metadata, error, retry, refetch };
 }
