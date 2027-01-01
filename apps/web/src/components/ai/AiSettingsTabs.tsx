@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router';
 
 const TABS = [
   { to: '/settings/ai', label: 'Penyedia AI' },
+  { to: '/settings/ai/model-defaults', label: 'Default model' },
   { to: '/settings/ai/prompt-templates', label: 'Template prompt' },
   { to: '/settings/ai/prompt-library', label: 'Pustaka prompt' },
   { to: '/brands', label: 'Kit merek' },

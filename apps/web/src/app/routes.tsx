@@ -23,6 +23,8 @@ import { StorageProvidersPage } from '../pages/StorageProvidersPage';
 import { CommsSettingsPage } from '../pages/CommsSettingsPage';
 import { VpnSettingsPage } from '../pages/VpnSettingsPage';
 import { ContentPackSettingsPage } from '../pages/ContentPackSettingsPage';
+import { AiModelDefaultsPage } from '../pages/AiModelDefaultsPage';
+import { MediaDefaultsPage } from '../pages/MediaDefaultsPage';
 import { CommentsPage } from '../pages/CommentsPage';
 import { BroadcastSettingsPage } from '../pages/BroadcastSettingsPage';
 import { DevelopersHubPage } from '../pages/DevelopersHubPage';
@@ -112,6 +114,8 @@ export const routeObjects: RouteObject[] = [
       { path: 'settings/comms', element: <CommsSettingsPage /> },
       { path: 'settings/vpn', element: <VpnSettingsPage /> },
       { path: 'settings/content/content-packs', element: <ContentPackSettingsPage /> },
+      { path: 'settings/ai/model-defaults', element: <AiModelDefaultsPage /> },
+      { path: 'settings/content/media-defaults', element: <MediaDefaultsPage /> },
       { path: 'settings/storage/audit', element: <StorageAuditPage /> },
       { path: 'settings/broadcast', element: <BroadcastSettingsPage /> },
       { path: 'settings/developers', element: <DevelopersHubPage /> },

@@ -30,7 +30,7 @@ describe('route pengaturan AI terdaftar tanpa route palsu', () => {
     ).toBe(true);
   });
 
-  test('brand & prompt mengikuti kontrak 4s: alias brands, halaman prompt nyata, tanpa model-defaults', () => {
+  test('brand & prompt mengikuti kontrak 4s/4x: alias brands, halaman prompt nyata, model-defaults nyata', () => {
     const children = routeObjects.find(
       (route) =>
         isValidElement(route.element) &&
@@ -42,7 +42,7 @@ describe('route pengaturan AI terdaftar tanpa route palsu', () => {
     expect((alias as { props: { to: string } }).props.to).toBe('/brands');
     expect((byPath.get('settings/ai/prompt-templates') as { type: { name?: string } }).type.name).toBe('PromptTemplatesPage');
     expect((byPath.get('settings/ai/prompt-library') as { type: { name?: string } }).type.name).toBe('PromptLibraryPage');
-    expect(byPath.has('settings/ai/model-defaults')).toBe(false);
+    expect((byPath.get('settings/ai/model-defaults') as { type: { name?: string } }).type.name).toBe('AiModelDefaultsPage');
   });
 
   test('ditautkan dari tab Pengaturan', async () => {
