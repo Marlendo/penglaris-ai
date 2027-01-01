@@ -34,6 +34,7 @@ import { createApiKeyRoute } from './routes/api-keys';
 import { createAnnouncementsRoute } from './routes/announcements';
 import { createDesignRoute } from './routes/designs';
 import { createDesignBatchReadRoute } from './routes/design-batch-read';
+import { createStudioCatalogRoute } from './routes/studio-catalog';
 import { createDesignTemplateRoute } from './routes/design-templates';
 import { createAutopostRoute } from './routes/autopost';
 import { createWebhookRoute } from './routes/webhooks';
@@ -102,6 +103,7 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createApiKeyRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createAnnouncementsRoute({ db, jwtSecret: deps.jwtSecret }));
   // Batch read lebih dulu dari `/media/designs/:id` (4m) agar tidak tertangkap param dinamis.
+  app.route('/', createStudioCatalogRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignBatchReadRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignTemplateRoute({ db, jwtSecret: deps.jwtSecret }));
