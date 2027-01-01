@@ -18,6 +18,7 @@ import { AutopostSettingsPage } from '../pages/AutopostSettingsPage';
 import { BillingPage } from '../pages/BillingPage';
 import { WebhooksSettingsPage } from '../pages/WebhooksSettingsPage';
 import { StorageAuditPage } from '../pages/StorageAuditPage';
+import { CommentsPage } from '../pages/CommentsPage';
 import { DesignerDetailPage } from '../pages/DesignerDetailPage';
 import { DesignerListPage } from '../pages/DesignerListPage';
 import { AiSettingsPage } from '../pages/AiSettingsPage';
@@ -72,6 +73,7 @@ export const routeObjects: RouteObject[] = [
       { path: 'media/designer/view', element: <DesignerDetailPage /> },
       { path: 'campaigns', element: <CampaignsPage /> },
       { path: 'campaigns/:id', element: <CampaignDetailPage /> },
+      { path: 'comments', element: <CommentsPage /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'notifications/preferences', element: <NotificationPreferencesPage /> },
       { path: 'billing', element: <BillingPage /> },
