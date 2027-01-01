@@ -19,11 +19,28 @@ export const EMPTY_STOCK_FILTERS: StockFilters = {
   query: '', page: 1, orientation: '', color: '', size: '',
 };
 
+export const STOCK_SOURCES = ['unsplash', 'pexels', 'pixabay', 'giphy', 'iconify', 'jamendo'] as const;
+export type StockSource = (typeof STOCK_SOURCES)[number];
+
+/** Sumber default per tab mengikuti pasangan penyedia 4ad/4ai. */
+export const STOCK_KIND_SOURCE: Record<StockKind, StockSource> = {
+  photos: 'unsplash',
+  videos: 'pexels',
+  vectors: 'pixabay',
+  stickers: 'giphy',
+  icons: 'iconify',
+  audio: 'jamendo',
+};
+
 /** Hanya field yang memang masuk whitelist BE; downloadUrl/mp4Url/authorUrl tidak disimpan. */
 export interface StockCard {
   id: string;
   imageSrc: string | null;
   audioSrc: string | null;
+  /** URL aset penuh dari field `url` BE (bukan thumbUrl) untuk POST /media/stock/import. */
+  importUrl: string | null;
+  importSource: StockSource | null;
+  defaultName: string;
   title: string | null;
   credit: string | null;
   license: string | null;
@@ -114,10 +131,18 @@ export function normalizeStockCard(raw: unknown, kind: StockKind): StockCard | n
   const description = text(r.description);
   const author = text(r.author);
   const license = text(r.license);
+  const source = STOCK_SOURCES.includes(r.source as StockSource)
+    ? (r.source as StockSource)
+    : STOCK_KIND_SOURCE[kind];
+  const importUrl = url && /^https:\/\//i.test(url) && url.length <= 4096 ? url : null;
+  const metaName = name || description || author;
   return {
     id: r.id,
     imageSrc: kind === 'audio' ? null : (thumbUrl || (kind === 'icons' ? url : null)),
     audioSrc: kind === 'audio' ? url : null,
+    importUrl,
+    importSource: importUrl ? source : null,
+    defaultName: (metaName || STOCK_KIND_LABELS[kind]).slice(0, 200),
     title: kind === 'audio' ? (name || description) : description,
     credit: author,
     license,

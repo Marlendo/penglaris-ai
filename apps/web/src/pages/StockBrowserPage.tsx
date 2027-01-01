@@ -5,6 +5,14 @@ import { EmptyState } from '../components/ui/empty-state';
 import { PageSkeleton } from '../components/States';
 import { SettingsErrorBox } from '../components/settings-config/SettingsErrorBox';
 import {
+  STOCK_IMPORT_HONEST_COPY,
+  buildStockImportBody,
+  mapStockImportError,
+  stockImportApi,
+} from '../api/stock-import';
+import type { FolderDisplay } from '../api/folders';
+import { useFolderQuery } from '../hooks/use-folder-query';
+import {
   EMPTY_STOCK_FILTERS,
   STOCK_EMPTY_COPY,
   STOCK_KIND_LABELS,
@@ -92,15 +100,33 @@ export interface StockBrowserViewProps {
   onOpenRelated: (kind: 'photos' | 'videos', id: string) => void;
   onCloseRelated: () => void;
   onRetryRelated: () => void;
+  folderOptions: readonly FolderDisplay[];
+  foldersStatus: QueryState;
+  foldersError: string | null;
+  onFoldersRetry: () => void;
+  importTarget: StockCard | null;
+  importName: string;
+  importFolderId: string;
+  importBusy: boolean;
+  importError: string | null;
+  importSuccess: boolean;
+  onStartImport: (card: StockCard) => void;
+  onImportNameChange: (value: string) => void;
+  onImportFolderChange: (value: string) => void;
+  onCancelImport: () => void;
+  onConfirmImport: () => void;
 }
 
-/** Tampilan murni read-only: tanpa tombol unduh, impor, simpan, atau favorit. */
+/** Tampilan murni: pratinjau + impor satu aset; tanpa unduhan massal atau ping atribusi. */
 export function StockBrowserView({
   activeKind, onSelectKind, filters,
   onQueryChange, onOrientationChange, onColorChange, onSizeChange, onPageChange,
   search, onRetry,
   relatedKind, relatedId, relatedStatus, relatedCards, relatedError,
   onOpenRelated, onCloseRelated, onRetryRelated,
+  folderOptions, foldersStatus, foldersError, onFoldersRetry,
+  importTarget, importName, importFolderId, importBusy, importError, importSuccess,
+  onStartImport, onImportNameChange, onImportFolderChange, onCancelImport, onConfirmImport,
 }: StockBrowserViewProps) {
   const showOrientation = activeKind === 'photos' || activeKind === 'videos' || activeKind === 'vectors';
   const showColor = activeKind === 'photos' || activeKind === 'vectors';
@@ -113,7 +139,7 @@ export function StockBrowserView({
         <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Jelajahi stok</h1>
         <p className="max-w-2xl text-sm leading-6 text-ink-muted">
           Telusuri foto, video, vektor, stiker, ikon, dan audio dari penyedia stok organisasi.
-          Hanya pratinjau; pengunduhan dan impor aset belum tersedia.
+          Pratinjau tersedia; satu aset dapat disalin ke pustaka media organisasi.
         </p>
         <Link to="/media" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-ink hover:underline">
           ← Kembali ke pustaka media
@@ -251,17 +277,29 @@ export function StockBrowserView({
                         card.duration ? `${Math.round(card.duration)} detik` : null,
                       ].filter(Boolean).join(' · ') || 'Atribusi tidak tersedia'}
                     </p>
-                    {card.hasRelated && (
-                      <Button
-                        secondary
-                        onClick={() => onOpenRelated(
-                          activeKind === 'videos' ? 'videos' : 'photos',
-                          card.id,
-                        )}
-                      >
-                        Lihat hasil terkait
-                      </Button>
-                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {card.hasRelated && (
+                        <Button
+                          secondary
+                          onClick={() => onOpenRelated(
+                            activeKind === 'videos' ? 'videos' : 'photos',
+                            card.id,
+                          )}
+                        >
+                          Lihat hasil terkait
+                        </Button>
+                      )}
+                      {card.importUrl && card.importSource && (
+                        <Button
+                          secondary
+                          disabled={importBusy && importTarget?.id === card.id}
+                          loading={importBusy && importTarget?.id === card.id}
+                          onClick={() => onStartImport(card)}
+                        >
+                          Impor ke pustaka
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </li>
               ))}
@@ -320,6 +358,67 @@ export function StockBrowserView({
           )}
         </section>
       )}
+
+      {importSuccess && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-5 shadow-panel">
+          <p className="text-sm font-medium text-positive">Aset berhasil disalin ke pustaka media organisasi.</p>
+          <Link to="/media" className="inline-flex min-h-9 items-center text-sm font-semibold text-brand-ink hover:underline">
+            Buka pustaka media →
+          </Link>
+        </div>
+      )}
+
+      {importTarget && (
+        <section role="dialog" aria-labelledby="dialog-impor-stok" className="space-y-4 rounded-xl border border-line bg-panel p-5 shadow-panel">
+          <h2 id="dialog-impor-stok" className="text-lg font-bold tracking-tight text-ink">
+            Impor ke pustaka media
+          </h2>
+          <p className="text-sm leading-6 text-ink-muted">{STOCK_IMPORT_HONEST_COPY}</p>
+          {importError && <SettingsErrorBox message={importError} />}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="import-name" className="text-sm font-semibold text-ink">Nama berkas</label>
+              <input
+                id="import-name"
+                value={importName}
+                onChange={(e) => onImportNameChange(e.target.value)}
+                maxLength={200}
+                className="mt-2 h-11 w-full rounded-lg border border-line bg-panel px-3 text-sm text-ink"
+              />
+            </div>
+            <div>
+              <label htmlFor="import-folder" className="text-sm font-semibold text-ink">Folder tujuan (opsional)</label>
+              <select
+                id="import-folder"
+                value={importFolderId}
+                onChange={(e) => onImportFolderChange(e.target.value)}
+                disabled={foldersStatus !== 'ready'}
+                className="mt-2 h-11 w-full rounded-lg border border-line bg-panel px-3 text-sm text-ink disabled:opacity-60"
+              >
+                <option value="">Tanpa folder</option>
+                {folderOptions.map((folder) => (
+                  <option key={folder.id} value={folder.id}>{folder.name}</option>
+                ))}
+              </select>
+              {foldersStatus === 'error' && (
+                <SettingsErrorBox message={foldersError || 'Daftar folder belum dapat dimuat.'} onRetry={onFoldersRetry} />
+              )}
+              {foldersStatus === 'loading' && (
+                <p className="mt-1 text-xs text-ink-muted">Memuat folder…</p>
+              )}
+              {foldersStatus === 'empty' && (
+                <p className="mt-1 text-xs text-ink-muted">Belum ada folder; berkas disimpan di akar pustaka.</p>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Button disabled={importBusy} loading={importBusy} onClick={onConfirmImport}>
+              {importBusy ? 'Mengimpor…' : 'Impor aset'}
+            </Button>
+            <Button secondary disabled={importBusy} onClick={onCancelImport}>Batal</Button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -342,6 +441,13 @@ export function StockBrowserPage() {
     query: debouncedQuery,
   };
   const [related, setRelated] = useState<{ kind: 'photos' | 'videos'; id: string } | null>(null);
+  const folders = useFolderQuery();
+  const [importTarget, setImportTarget] = useState<StockCard | null>(null);
+  const [importName, setImportName] = useState('');
+  const [importFolderId, setImportFolderId] = useState('');
+  const [importBusy, setImportBusy] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importSuccess, setImportSuccess] = useState(false);
 
   const searches = {
     photos: useStockSearchQuery('photos', activeKind === 'photos' ? activeFilters : allFilters.photos, activeKind === 'photos'),
@@ -355,10 +461,46 @@ export function StockBrowserPage() {
 
   const updateActive = (patch: Partial<StockFilters>) => {
     setRelated(null);
+    setImportTarget(null);
     setAllFilters((prev) => ({
       ...prev,
       [activeKind]: { ...prev[activeKind], ...patch, page: patch.page ?? 1 },
     }));
+  };
+
+  const handleStartImport = (card: StockCard) => {
+    setImportTarget(card);
+    setImportName(card.defaultName);
+    setImportFolderId('');
+    setImportError(null);
+    setImportSuccess(false);
+  };
+
+  const handleConfirmImport = () => {
+    const body = buildStockImportBody({
+      url: importTarget?.importUrl ?? null,
+      source: importTarget?.importSource ?? null,
+      name: importName,
+      folderId: importFolderId,
+    });
+    if (!body) {
+      setImportError('Aset ini tidak memiliki alamat sumber yang dapat diimpor.');
+      return;
+    }
+    setImportBusy(true);
+    setImportError(null);
+    setImportSuccess(false);
+    void (async () => {
+      try {
+        await stockImportApi.importOne(body);
+        setImportTarget(null);
+        setImportSuccess(true);
+      } catch (err) {
+        setImportError(mapStockImportError(err));
+      } finally {
+        setImportBusy(false);
+      }
+    })();
   };
 
   return (
@@ -387,6 +529,21 @@ export function StockBrowserPage() {
       onOpenRelated={(kind, id) => setRelated({ kind, id })}
       onCloseRelated={() => setRelated(null)}
       onRetryRelated={relatedQuery.retry}
+      folderOptions={folders.folders}
+      foldersStatus={folders.status}
+      foldersError={folders.error?.message || null}
+      onFoldersRetry={folders.retry}
+      importTarget={importTarget}
+      importName={importName}
+      importFolderId={importFolderId}
+      importBusy={importBusy}
+      importError={importError}
+      importSuccess={importSuccess}
+      onStartImport={handleStartImport}
+      onImportNameChange={setImportName}
+      onImportFolderChange={setImportFolderId}
+      onCancelImport={() => { setImportTarget(null); setImportError(null); }}
+      onConfirmImport={handleConfirmImport}
     />
   );
 }

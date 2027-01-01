@@ -88,6 +88,12 @@ const baseProps: StockBrowserViewProps = {
   onOpenRelated: () => {},
   onCloseRelated: () => {},
   onRetryRelated: () => {},
+  folderOptions: [{ id: 'fld_1', name: 'Aset Media', fileCount: 0, childCount: 0 }],
+  foldersStatus: 'ready', foldersError: null, onFoldersRetry: () => {},
+  importTarget: null, importName: '', importFolderId: '',
+  importBusy: false, importError: null, importSuccess: false,
+  onStartImport: () => {}, onImportNameChange: () => {}, onImportFolderChange: () => {},
+  onCancelImport: () => {}, onConfirmImport: () => {},
 };
 
 const renderStock = (extra: Partial<StockBrowserViewProps> = {}) =>
@@ -99,6 +105,9 @@ describe('mapping kartu tanpa field di luar whitelist', () => {
       id: 'ph_secret',
       imageSrc: 'https://images.example/photo-thumb.jpg',
       audioSrc: null,
+      importUrl: 'https://images.example/photo-full.jpg?token=SECRET',
+      importSource: 'unsplash',
+      defaultName: 'Pemandangan pagi',
       title: 'Pemandangan pagi',
       credit: 'Siti Foto',
       license: null,
@@ -110,7 +119,9 @@ describe('mapping kartu tanpa field di luar whitelist', () => {
     expect(audioCard.audioSrc).toBe('https://audio.example/track.mp3');
     expect(audioCard.title).toBe('Lagu Santai');
     expect(audioCard.hasRelated).toBe(false);
-    expect(JSON.stringify([photoCard, audioCard])).not.toContain('SECRET');
+    expect(JSON.stringify([photoCard, audioCard])).not.toContain('SECRET_DOWNLOAD');
+    expect(JSON.stringify([photoCard, audioCard])).not.toContain('SECRET_AUDIO');
+    expect(JSON.stringify([photoCard, audioCard])).not.toContain('SECRET_SERVER_KEY');
 
     const markup = renderStock();
     expect(markup).toContain('src="https://images.example/photo-thumb.jpg"');
@@ -119,9 +130,10 @@ describe('mapping kartu tanpa field di luar whitelist', () => {
     expect(markup).toContain('Sumber: Unsplash');
     expect(markup).toContain('Halaman 2 dari 5');
     expect(markup).toContain('Lihat hasil terkait');
+    expect(markup).toContain('Impor ke pustaka');
     for (const forbidden of [
       'SECRET', 'downloadLocation', 'apiKey', 'authorUrl', 'sourceUrl',
-      'downloadUrl', 'photo-full.jpg', '>ph_secret<', 'Unduh', 'Impor', 'Simpan',
+      'downloadUrl', 'photo-full.jpg', '>ph_secret<', 'Unduh', 'Simpan',
     ]) {
       expect(markup).not.toContain(forbidden);
     }
