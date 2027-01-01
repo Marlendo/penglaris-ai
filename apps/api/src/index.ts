@@ -6,6 +6,7 @@ import { isJobsEnabled } from './lib/job-config';
 import { ChannelCredentialsService } from './services/channel-credentials-service';
 import { TumblrPublisher } from './services/tumblr-publisher';
 import { KickPublisher } from './services/kick-publisher';
+import { RedditPublisher } from './services/reddit-publisher';
 import { ProviderPublisher } from './services/provider-publisher';
 import { JobRunner } from './services/job-runner';
 import { NotificationService } from './services/notification-service';
@@ -27,11 +28,12 @@ const notificationService = new NotificationService(db);
 const webhookDispatcher = new WebhookDispatchService(db, process.env.JWT_SECRET);
 const app = createApp({ db, notificationService, webhookDispatcher });
 
-// Publisher produksi G1a (Tumblr teks+foto, Kick teks-saja): TANPA fetchImpl/resolveImpl (S7/P1-3/M8).
+// Publisher produksi G1a (Tumblr teks+foto, Kick/Reddit teks-saja): TANPA fetchImpl/resolveImpl (S7/P1-3/M8).
 const credentialsService = new ChannelCredentialsService(db, process.env.ENCRYPTION_KEY);
 const publisher = new ProviderPublisher({
   tumblr: new TumblrPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY, credentialsService }),
   kick: new KickPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY, credentialsService }),
+  reddit: new RedditPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY, credentialsService }),
 });
 const runner = new JobRunner({
   db,

@@ -59,6 +59,7 @@ import { ChannelCredentialsService } from './services/channel-credentials-servic
 import { IntegrationService } from './services/integration-service';
 import { TumblrOAuthService } from './services/tumblr-oauth-service';
 import { KickOAuthService } from './services/kick-oauth-service';
+import { RedditOAuthService } from './services/reddit-oauth-service';
 import type { HostPinnedOAuth2Service } from './services/oauth2-connect-service';
 
 export interface AppDependencies {
@@ -131,6 +132,7 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   for (const service of [
     new TumblrOAuthService(oauthDeps),
     new KickOAuthService(oauthDeps),
+    new RedditOAuthService(oauthDeps),
     ...(deps.tumblrOAuthService ? [deps.tumblrOAuthService] : []),
     ...(deps.oauth2Services ?? []),
   ]) {

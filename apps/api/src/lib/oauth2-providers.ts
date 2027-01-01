@@ -138,7 +138,66 @@ export const KICK_OAUTH_SPEC: HostPinnedOAuthProviderSpec = {
 };
 
 /** Daftar provider G1a yang sudah diregistrasi di framework host-tetap. */
+/** Host-literal & segment validation untuk Reddit self-post (4an). */
+export const REDDIT_AUTHORIZE_URL = 'https://www.reddit.com/api/v1/authorize';
+export const REDDIT_TOKEN_URL = 'https://www.reddit.com/api/v1/access_token';
+export const REDDIT_USER_INFO_URL = 'https://oauth.reddit.com/api/v1/me';
+export const REDDIT_SUBMIT_URL = 'https://oauth.reddit.com/api/submit';
+export const REDDIT_SCOPES = 'read identity submit flair';
+export const REDDIT_STATE_TTL_SECONDS = 3600;
+export const REDDIT_STATE_KEY_PREFIX = 'oauth:state:reddit:';
+export const REDDIT_CALLBACK_PATH = '/integrations/social/reddit';
+export const REDDIT_ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+export const REDDIT_POST_ID_PATTERN = /^[A-Za-z0-9]{1,32}$/;
+export const REDDIT_SUBREDDIT_PATTERN = /^[A-Za-z0-9_]{3,21}$/;
+export const REDDIT_AUTH_RESPONSE_MAX_BYTES = SHARED_AUTH_RESPONSE_MAX_BYTES;
+export const REDDIT_PUBLISH_RESPONSE_MAX_BYTES = SHARED_PUBLISH_RESPONSE_MAX_BYTES;
+
+export function assertRedditAccountId(id: unknown): string {
+  const text = typeof id === 'number' && Number.isFinite(id) ? String(id) : id;
+  if (typeof text !== 'string' || !REDDIT_ACCOUNT_ID_PATTERN.test(text)) {
+    throw new AppError(409, 'CONFLICT', 'Identitas akun Reddit tidak valid.');
+  }
+  return text;
+}
+
+export const REDDIT_OAUTH_SPEC: HostPinnedOAuthProviderSpec = {
+  identifier: 'reddit',
+  displayName: 'Reddit',
+  authorizeUrl: REDDIT_AUTHORIZE_URL,
+  tokenUrl: REDDIT_TOKEN_URL,
+  userInfoUrl: REDDIT_USER_INFO_URL,
+  callbackPath: REDDIT_CALLBACK_PATH,
+  scopes: ['read', 'identity', 'submit', 'flair'],
+  scopeSeparator: ' ',
+  stateTtlSeconds: REDDIT_STATE_TTL_SECONDS,
+  stateKeyPrefix: REDDIT_STATE_KEY_PREFIX,
+  authResponseMaxBytes: REDDIT_AUTH_RESPONSE_MAX_BYTES,
+  publishResponseMaxBytes: REDDIT_PUBLISH_RESPONSE_MAX_BYTES,
+  // Legacy `social.adapter.ts:168-171,109-112`: Basic client_id:client_secret di header.
+  tokenAuth: 'basic',
+  tokenContentType: 'form',
+  // Legacy `makeId(30)` (:141) adalah dummy (tidak pernah dikirim); PKCE palsu TIDAK diport.
+  pkce: false,
+  // Legacy `:146` mewajibkan duration=permanent agar refresh_token tersedia (:103-118).
+  authorizeParams: { duration: 'permanent' },
+  parseUserInfo(info) {
+    const user = info as any;
+    return {
+      internalId: user?.id,
+      name: user?.name,
+      picture: typeof user?.icon_img === 'string'
+        ? user.icon_img.split('?')[0].slice(0, 2048)
+        : undefined,
+      profile: user?.name,
+    };
+  },
+  assertInternalId: assertRedditAccountId,
+  errorText: 'Autentikasi Reddit tidak berhasil. Silakan coba lagi.',
+};
+
 export const HOST_PINNED_PROVIDERS: Readonly<Record<string, HostPinnedOAuthProviderSpec>> = {
   tumblr: TUMBLR_OAUTH_SPEC,
   kick: KICK_OAUTH_SPEC,
+  reddit: REDDIT_OAUTH_SPEC,
 };
