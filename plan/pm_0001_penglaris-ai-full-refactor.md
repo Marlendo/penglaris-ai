@@ -121,3 +121,5 @@ Gate per area: build Vite hijau, screenshot desktop+mobile, 4 state (loading/emp
 - Persiapan Phase 5 berjalan (FE): migrasi komponen bersama framework-neutral + route-map 127 halaman.
 - Phase 3 (selesai): schema Drizzle 99 tabel (98 model + 1 join implisit), 303 index, 10 CHECK enum; migrasi `0000_boring_rafael_vega` ter-apply penuh 402 statement di SQLite; commit ed93c114, terverifikasi hitung ulang SQL + `bun test` 5 pass oleh PM.
 - Phase 4a berjalan (BE): auth inti (PBKDF2 WebCrypto, JWT HS256 `jose`, refresh rotation), middleware auth/CSRF/RBAC-403/billing-402, org minimal anti-IDOR, seed katalog permission 18×5 dari existing.
+- Persiapan Phase 5 FE (selesai): komponen bersama termigrasi (semua form primitives + helper netral; yang bergantung modal/SWR/i18n server ditunda terjadwal), route-map 127 entri (app-utama 109, auth 7, share 3, provider 2, sisanya 6 area kecil); commit 040f2185 terverifikasi PM (test 6 pass, build hijau, 0 import next).
+- Phase 5 area auth berjalan (FE): API client + halaman login/register dari halaman lama, kontrak mengikuti BE 4a; asumsi header CSRF `x-csrf-token` menunggu rekonsiliasi BE.
