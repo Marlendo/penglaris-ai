@@ -1,0 +1,8 @@
+# Konfigurasi lokal Cloudflare Pages untuk Penglaris Web (aset statis Vite).
+# Field pages_build_output_dir diverifikasi dari skema Wrangler 4.123.0
+# (wajib untuk Pages, tidak boleh dikombinasikan dengan `main`).
+# Tidak ada deploy yang dilakukan pada fase ini.
+
+name = "penglaris-web"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-08-04"

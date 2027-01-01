@@ -1,0 +1,38 @@
+# Konfigurasi lokal Cloudflare Workers untuk Penglaris API.
+# Belum ada provisioning resource nyata: semua ID di bawah adalah placeholder nol
+# dan WAJIB diganti saat provisioning (lihat komentar tiap binding).
+# Tidak ada deploy yang dilakukan pada fase ini.
+
+name = "penglaris-api"
+main = "src/index.ts"
+compatibility_date = "2026-08-04"
+compatibility_flags = ["nodejs_compat"]
+
+# CATATAN AUDIT: entry aktual masih memakai Bun.serve + bun:sqlite (bun:sqlite
+# through @penglaris/db), jadi bundling workerd saat ini belum berhasil tanpa
+# port runtime ke D1/Workers. Lihat laporan audit Phase 9a.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "penglaris-db"        # ganti saat provisioning
+database_id = "00000000-0000-0000-0000-000000000000" # placeholder, ganti saat provisioning
+
+[[kv_namespaces]]
+binding = "CACHE"
+# Namespace: penglaris-cache (ganti saat provisioning)
+id = "00000000000000000000000000000000"             # placeholder, ganti saat provisioning
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "penglaris-media"       # ganti saat provisioning
+
+[[queues.producers]]
+binding = "JOB_QUEUE"
+queue = "penglaris-jobs"              # ganti saat provisioning
+
+# Variabel non-secret / daftar nama secret (TIDAK boleh diisi nilai di file ini;
+# isi via wrangler secret put atau secret manager per environment saat provisioning):
+#   JWT_SECRET, ENCRYPTION_KEY, PUBLIC_BASE_URL, FRONTEND_URL,
+#   SSRF_ALLOWED_PRIVATE_CIDRS, MEDIA_STORAGE_DIR, MAX_FILE_SIZE_MB,
+#   BILLING_ENABLED, JOBS_ENABLED, JOB_INTERVAL_MS, JOB_BATCH_SIZE
+[vars]
