@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { AppError } from '@penglaris/domain';
 import type { LocalDbClient } from '@penglaris/db';
 import { comments, postCommentReads, posts, userProfiles } from '@penglaris/db';
@@ -64,6 +64,74 @@ export class EngagementService {
       // Filter read sederhana dari relasi existing (post_comment_reads), bukan per-komentar.
       readByMe: read ? row.createdAt.getTime() <= read.lastReadAt.getTime() : false,
     };
+  }
+
+  /**
+   * Inbox komentar internal lintas postingan (phase 4r).
+   * Memakai ulang `shape` 4i untuk authorName (user_profiles) dan readByMe
+   * (post_comment_reads per (userId, postId)) — tidak ada read-state baru.
+   * Hanya post & komentar milik org yang tidak soft-deleted; urutan terbaru dulu,
+   * total dihitung setelah filter unread sebelum slice pagination.
+   */
+  inbox(
+    orgId: string,
+    userId: string,
+    opts: { page: number; limit: number; unread: boolean },
+  ) {
+    const rows = this.db
+      .select({
+        comment: comments,
+        postTitle: posts.title,
+      })
+      .from(comments)
+      .innerJoin(posts, eq(comments.postId, posts.id))
+      .where(
+        and(
+          eq(comments.organizationId, orgId),
+          isNull(comments.deletedAt),
+          eq(posts.organizationId, orgId),
+          isNull(posts.deletedAt),
+        ),
+      )
+      .orderBy(desc(comments.createdAt), desc(comments.id))
+      .all();
+
+    const authorIds = [...new Set(rows.map((r) => r.comment.userId))];
+    const profiles = authorIds.length
+      ? this.db
+          .select({ userId: userProfiles.userId, name: userProfiles.name, lastName: userProfiles.lastName })
+          .from(userProfiles)
+          .where(inArray(userProfiles.userId, authorIds))
+          .all()
+      : [];
+    const profileByUser = new Map(profiles.map((p) => [p.userId, p]));
+
+    const reads = this.db
+      .select({ postId: postCommentReads.postId, lastReadAt: postCommentReads.lastReadAt })
+      .from(postCommentReads)
+      .where(eq(postCommentReads.userId, userId))
+      .all();
+    const readByPost = new Map(reads.map((r) => [r.postId, r.lastReadAt]));
+
+    const shaped = rows.map(({ comment: row, postTitle }) => {
+      const profile = profileByUser.get(row.userId);
+      const read = readByPost.get(row.postId);
+      return {
+        id: row.id,
+        postId: row.postId,
+        postTitle: postTitle ?? null,
+        content: row.content,
+        authorName: [profile?.name, profile?.lastName].filter(Boolean).join(' ') || null,
+        isMine: row.userId === userId,
+        // Persis pola 4i `shape`: createdAt <= lastReadAt per (userId, postId).
+        readByMe: read ? row.createdAt.getTime() <= read.getTime() : false,
+        createdAt: row.createdAt.toISOString(),
+      };
+    });
+
+    const filtered = opts.unread ? shaped.filter((item) => !item.readByMe) : shaped;
+    const offset = opts.page * opts.limit;
+    return { comments: filtered.slice(offset, offset + opts.limit), total: filtered.length };
   }
 
   list(orgId: string, postId: string, userId: string, unreadOnly = false) {

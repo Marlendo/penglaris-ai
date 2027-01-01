@@ -21,6 +21,13 @@ const createCommentSchema = z
   .object({ comment: z.string().min(1).max(5000), parentId: z.string().min(1).max(128).optional() })
   .strict();
 const commentQuerySchema = z.object({ unread: z.enum(['true', 'false']).optional() }).strict();
+const inboxQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(0).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    unread: z.enum(['true', 'false']).default('false'),
+  })
+  .strict();
 const summaryQuerySchema = z
   .object({
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -33,12 +40,12 @@ const postAnalyticsQuerySchema = z
   .strict();
 const alertRulesQuerySchema = z.object({ enabled: z.enum(['true', 'false']).optional() }).strict();
 
-function queryOf(c: { req: { url: string } }, schema: z.ZodTypeAny) {
+function queryOf<T extends z.ZodTypeAny>(c: { req: { url: string } }, schema: T): z.infer<T> {
   const parsed = schema.safeParse(Object.fromEntries(new URL(c.req.url).searchParams));
   if (!parsed.success) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Parameter permintaan tidak valid.');
   }
-  return parsed.data as Record<string, string | undefined>;
+  return parsed.data as z.infer<T>;
 }
 
 export function createEngagementRoute(deps: {
@@ -58,6 +65,16 @@ export function createEngagementRoute(deps: {
   const bindContextOrg = createMiddleware<AppEnv>(async (c, next) => {
     c.set('orgId', await resolveOrgContext(c, deps.db));
     await next();
+  });
+
+  // ── Comment inbox (internal lintas post; auth + org + comments:read, tanpa billing) ──
+  route.get('/comments', requireAuth, bindContextOrg, perm('read'), (c) => {
+    const q = queryOf(c, inboxQuerySchema);
+    return success(c, comments.inbox(c.get('orgId')!, c.get('user')!.id, {
+      page: q.page,
+      limit: q.limit,
+      unread: q.unread === 'true',
+    }));
   });
 
   // ── Post comments (internal) ─────────────────────────────────
