@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router';
+import { Navigate, type RouteObject } from 'react-router';
 import { AppShell } from '../components/AppShell';
 import { ProtectedLayout } from '../components/ProtectedLayout';
 import { NotFoundState, RouteErrorState } from '../components/States';
@@ -93,6 +93,14 @@ export const routeObjects: RouteObject[] = [
       { path: 'settings/developers', element: <DevelopersHubPage /> },
       { path: 'settings/channels', element: <ChannelsPage /> },
       { path: 'organizations', element: <OrganizationsPage /> },
+
+      // Alias legacy yang terbukti ekuivalen (tanpa fetch/mutasi, replace).
+      { path: 'files', element: <Navigate to="/media" replace /> },
+      { path: 'files/*', element: <Navigate to="/media" replace /> },
+      { path: 'posts/post', element: <Navigate to="/posts" replace /> },
+      { path: 'user/me', element: <Navigate to="/settings" replace /> },
+      { path: 'user/me/profile', element: <Navigate to="/settings" replace /> },
+      { path: 'user/me/notifications', element: <Navigate to="/notifications/preferences" replace /> },
     ],
   },
 ];
