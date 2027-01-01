@@ -1,32 +1,228 @@
+import { useCallback } from 'react';
 import { Link } from 'react-router';
-import { useMe } from '../auth/AuthProvider';
+import { ApiError } from '../api/client';
+import {
+  POST_STATE_LABELS,
+  formatPostDate,
+  postApi,
+  toPostDisplay,
+  type Post,
+} from '../api/posts';
+import type { AnalyticsSummary } from '../api/analytics';
 import { useOrganizations } from '../auth/OrgProvider';
 import { Badge, LinkButton } from '../components/ui/button';
-import { CalendarIcon, ChannelsIcon, TeamIcon } from '../components/ui/icons';
+import { EmptyState } from '../components/ui/empty-state';
+import { Button } from '../components/ui/form/button';
+import { PageSkeleton } from '../components/States';
+import { useAnalyticsSummaryQuery } from '../hooks/use-analytics-queries';
+import { usePostQuery } from '../hooks/use-post-query';
+import type { QueryState } from '../hooks/use-post-query';
 
-const PENDING_AREAS = [
-  {
-    icon: CalendarIcon,
-    title: 'Kalender dan jadwal',
-    description:
-      'Daftar postingan, kalender, dan status publikasi akan tampil setelah area penjadwalan tersedia. Belum ada data jadwal yang ditampilkan saat ini.',
-  },
-  {
-    icon: ChannelsIcon,
-    title: 'Channel dan koneksi',
-    description:
-      'Daftar channel yang terhubung akan tampil setelah pengelolaan channel tersedia. Belum ada koneksi yang ditampilkan saat ini.',
-  },
-  {
-    icon: TeamIcon,
-    title: 'Ringkasan aktivitas tim',
-    description:
-      'Ringkasan aktivitas dan analisis hasil publikasi akan hadir saat data yang bersumber dari layanan penjadwalan tersedia.',
-  },
+function SectionError({
+  error,
+  onRetry,
+}: {
+  error: ApiError | null;
+  onRetry: () => void;
+}) {
+  const billingOrPermission = error?.status === 402 || error?.status === 403;
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-start gap-2 rounded-xl border border-line bg-danger-tint p-5 text-sm leading-6 text-danger"
+    >
+      <p className="font-semibold text-ink">
+        {billingOrPermission ? 'Bagian ini belum dapat diakses' : 'Data belum dapat dimuat'}
+      </p>
+      <p>{error?.message || 'Permintaan belum berhasil diproses. Coba lagi.'}</p>
+      {billingOrPermission && (
+        <p className="text-xs text-ink-muted">
+          Bagian lain pada dasbor tetap tersedia.
+        </p>
+      )}
+      <Button secondary onClick={onRetry}>
+        Coba lagi
+      </Button>
+    </div>
+  );
+}
+
+/** View terisolasi untuk section analytics; empty jujur tanpa angka 0 palsu. */
+export function AnalyticsSectionView({
+  status,
+  summary,
+  error,
+  onRetry,
+}: {
+  status: QueryState;
+  summary: AnalyticsSummary | null;
+  error: ApiError | null;
+  onRetry: () => void;
+}) {
+  return (
+    <section
+      aria-labelledby="dasbor-analitik"
+      className="space-y-4 rounded-xl border border-line bg-panel p-5 shadow-panel sm:p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="dasbor-analitik" className="text-lg font-bold tracking-tight text-ink">
+            Ringkasan 30 hari terakhir
+          </h2>
+          <p className="mt-1 text-xs text-ink-muted">
+            {status === 'ready' && summary
+              ? summary.dataSourceLabel
+              : 'Dari data tersimpan'}
+          </p>
+        </div>
+        <Link
+          to="/analytics"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-ink hover:underline"
+        >
+          Lihat analitik
+        </Link>
+      </div>
+
+      {status === 'loading' && <PageSkeleton />}
+      {status === 'error' && <SectionError error={error} onRetry={onRetry} />}
+      {status === 'empty' && (
+        <EmptyState
+          title="Belum ada data analitik"
+          description="Tampil ringkasan setelah ada data tersimpan untuk periode ini."
+          action={<LinkButton to="/posts">Buat postingan</LinkButton>}
+        />
+      )}
+      {status === 'ready' && summary && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {summary.kpis.map((kpi) => (
+            <div
+              key={kpi.label}
+              className="rounded-lg border border-line-soft bg-canvas p-4"
+            >
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                {kpi.label}
+              </p>
+              <p className="mt-2 text-2xl font-bold tabular-nums text-ink">
+                {kpi.displayValue}
+              </p>
+              {kpi.percentageChange !== undefined && (
+                <p className="mt-1 text-xs text-ink-muted">
+                  Perubahan: {kpi.percentageChange > 0 ? '+' : ''}
+                  {kpi.percentageChange}%
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** View terisolasi untuk daftar postingan terbaru. */
+export function PostsSectionView({
+  status,
+  posts,
+  error,
+  onRetry,
+}: {
+  status: QueryState;
+  posts: Post[];
+  error: ApiError | null;
+  onRetry: () => void;
+}) {
+  return (
+    <section
+      aria-labelledby="dasbor-postingan"
+      className="space-y-4 rounded-xl border border-line bg-panel p-5 shadow-panel sm:p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="dasbor-postingan" className="text-lg font-bold tracking-tight text-ink">
+          Postingan terjadwal &amp; terbaru
+        </h2>
+        <Link
+          to="/posts"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-ink hover:underline"
+        >
+          Semua postingan
+        </Link>
+      </div>
+
+      {status === 'loading' && <PageSkeleton />}
+      {status === 'error' && <SectionError error={error} onRetry={onRetry} />}
+      {status === 'empty' && (
+        <EmptyState
+          title="Belum ada postingan"
+          description="Buat postingan pertama untuk melihat jadwal dan statusnya di sini."
+          action={<LinkButton to="/posts">Buat postingan</LinkButton>}
+        />
+      )}
+      {status === 'ready' && (
+        <ul className="divide-y divide-line-soft">
+          {posts.slice(0, 5).map((post) => {
+            const view = toPostDisplay(post);
+            const summary = view.content.replace(/\s+/g, ' ').trim();
+            return (
+              <li key={post.id} className="py-3 first:pt-0 last:pb-0">
+                <Link
+                  to={`/posts/post/${encodeURIComponent(post.id)}`}
+                  className="block rounded-lg px-2 py-2 transition-colors hover:bg-hover"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge>{POST_STATE_LABELS[view.state]}</Badge>
+                    <span className="text-xs text-ink-muted">
+                      {formatPostDate(view.publishDate)}
+                    </span>
+                  </div>
+                  <p className="mt-2 line-clamp-1 text-sm font-bold text-ink">
+                    {view.title || 'Postingan tanpa judul'}
+                  </p>
+                  <p className="mt-1 line-clamp-2 text-sm leading-6 text-ink-muted">
+                    {summary.length > 140 ? `${summary.slice(0, 137)}…` : summary}
+                  </p>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function AnalyticsCard() {
+  const query = useAnalyticsSummaryQuery(30);
+  return (
+    <AnalyticsSectionView
+      status={query.status}
+      summary={query.summary}
+      error={query.error}
+      onRetry={query.retry}
+    />
+  );
+}
+
+function RecentPostsCard() {
+  const load = useCallback(() => postApi.list(), []);
+  const query = usePostQuery('dashboard:posts', load);
+  return (
+    <PostsSectionView
+      status={query.status}
+      posts={query.posts}
+      error={query.error}
+      onRetry={query.retry}
+    />
+  );
+}
+
+const SHORTCUTS = [
+  { to: '/posts', title: 'Buat postingan', description: 'Susun konten dan tentukan jadwal terbit.' },
+  { to: '/posts?tab=kalender', title: 'Lihat kalender', description: 'Lihat jadwal postingan per bulan.' },
+  { to: '/media', title: 'Media', description: 'Kelola berkas gambar dan video.' },
+  { to: '/campaigns', title: 'Kampanye', description: 'Kelompokkan postingan dalam satu kampanye.' },
 ] as const;
 
 export function DashboardPage() {
-  const { user } = useMe();
   const { status, activeOrg } = useOrganizations();
 
   return (
@@ -37,42 +233,18 @@ export function DashboardPage() {
             Ruang kerja
           </p>
           <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-            Dasbor
+            {status === 'loading'
+              ? 'Memuat ruang kerja…'
+              : `Halo, ${activeOrg?.name || 'ruang kerja Anda'}`}
           </h1>
           <p className="max-w-2xl text-base leading-7 text-ink-muted">
-            Ringkasan ruang kerja Penglaris AI. Mulai dari organisasi aktif,
-            lalu susun kalender dan jadwal konten saat layanan tersebut siap.
+            {activeOrg
+              ? `Ringkasan aktivitas ${activeOrg.name} dari data tersimpan dan jadwal postingan Anda.`
+              : 'Ringkasan ruang kerja Anda. Buat atau pilih organisasi untuk memulai.'}
           </p>
         </div>
-        <Badge tone="positive">Ruang kerja siap</Badge>
+        <Badge tone="positive">Dasbor</Badge>
       </header>
-
-      <section aria-label="Konteks ruang kerja" className="grid gap-4 sm:grid-cols-3">
-        <article className="rounded-xl border border-line-soft bg-panel p-5 shadow-panel">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-            Organisasi aktif
-          </p>
-          <p className="mt-2 truncate text-lg font-bold text-ink">
-            {status === 'loading'
-              ? 'Memuat…'
-              : activeOrg?.name || 'Belum ada organisasi'}
-          </p>
-        </article>
-        <article className="rounded-xl border border-line-soft bg-panel p-5 shadow-panel">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-            Akun masuk
-          </p>
-          <p className="mt-2 truncate text-lg font-bold text-ink">
-            {user?.name || user?.email || 'Pengguna'}
-          </p>
-        </article>
-        <article className="rounded-xl border border-line-soft bg-panel p-5 shadow-panel">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-            Status data kalender
-          </p>
-          <p className="mt-2 text-lg font-bold text-ink">Menunggu layanan</p>
-        </article>
-      </section>
 
       {status !== 'loading' && !activeOrg && (
         <section
@@ -81,15 +253,11 @@ export function DashboardPage() {
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-2">
-              <h2
-                id="butuh-organisasi"
-                className="text-lg font-bold tracking-tight text-ink"
-              >
+              <h2 id="butuh-organisasi" className="text-lg font-bold tracking-tight text-ink">
                 Mulai dengan membuat organisasi
               </h2>
               <p className="max-w-xl text-sm leading-6 text-ink-muted">
-                Organisasi menjadi wadah bagi kalender, channel, dan anggota tim
-                Anda. Belum ada organisasi pada akun ini.
+                Organisasi menjadi wadah bagi kalender, channel, dan anggota tim Anda.
               </p>
             </div>
             <LinkButton to="/organizations">Buat organisasi</LinkButton>
@@ -97,37 +265,23 @@ export function DashboardPage() {
         </section>
       )}
 
-      <section aria-labelledby="area-fondasi" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2
-            id="area-fondasi"
-            className="text-xl font-bold tracking-tight text-ink"
-          >
-            Area yang sedang disiapkan
-          </h2>
-          <Link
-            to="/tentang"
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-ink hover:underline"
-          >
-            Tentang Penglaris AI
-          </Link>
-        </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          {PENDING_AREAS.map(({ icon: Icon, title, description }) => (
-            <article
-              key={title}
-              className="rounded-xl border border-line-soft bg-panel p-6 shadow-panel"
+      <AnalyticsCard />
+      <RecentPostsCard />
+
+      <section aria-labelledby="jalan-pintas" className="space-y-4">
+        <h2 id="jalan-pintas" className="text-xl font-bold tracking-tight text-ink">
+          Jalan pintas
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {SHORTCUTS.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="flex min-h-28 flex-col justify-between rounded-xl border border-line-soft bg-panel p-4 shadow-panel transition-colors hover:bg-hover"
             >
-              <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-lg bg-brand-tint text-brand-ink">
-                <Icon size={22} />
-              </div>
-              <h3 className="text-base font-bold tracking-tight text-ink">
-                {title}
-              </h3>
-              <p className="mt-2 text-sm leading-6 text-ink-muted">
-                {description}
-              </p>
-            </article>
+              <span className="text-sm font-bold text-ink">{item.title}</span>
+              <span className="mt-2 text-xs leading-5 text-ink-muted">{item.description}</span>
+            </Link>
           ))}
         </div>
       </section>

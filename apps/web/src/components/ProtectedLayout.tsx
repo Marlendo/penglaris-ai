@@ -7,6 +7,7 @@ import {
 import { useMe } from '../auth/AuthProvider';
 import { OrgProvider, useOrganizations } from '../auth/OrgProvider';
 import { resolveGuardDecision } from '../auth/guard';
+import { AnnouncementBanner } from './AnnouncementBanner';
 import { AuthBootstrapState } from './AuthBootstrapState';
 import { Button } from './ui/form/button';
 import { BrandMark } from './ui/icons';
@@ -124,6 +125,7 @@ function ProtectedContent() {
       <OrgContextBar />
 
       <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+        <AnnouncementBanner />
         <Outlet />
       </main>
 

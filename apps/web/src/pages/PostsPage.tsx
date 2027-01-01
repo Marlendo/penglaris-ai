@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   formatPostDate,
   postApi,
@@ -70,7 +70,10 @@ function ErrorPanel({
 export function PostsPage() {
   const { activeOrg } = useOrganizations();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<'daftar' | 'kalender'>('daftar');
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState<'daftar' | 'kalender'>(
+    searchParams.get('tab') === 'kalender' ? 'kalender' : 'daftar',
+  );
   const [stateFilter, setStateFilter] = useState('');
   const [monthOffset, setMonthOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
