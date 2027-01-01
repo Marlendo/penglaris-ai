@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { NAV_ITEMS, PRODUCT_NAME } from '../app/navigation';
-import { AuthBootstrapState } from './AuthBootstrapState';
+import { LinkButton } from './ui/button';
 import { BrandMark, MoonIcon, SunIcon } from './ui/icons';
 
 function useTheme() {
@@ -68,26 +68,32 @@ export function AppShell() {
             </nav>
           </div>
 
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={
-              theme === 'dark' ? 'Ganti ke tampilan terang' : 'Ganti ke tampilan gelap'
-            }
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-line bg-panel px-3 text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-hover hover:text-ink"
-          >
-            {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-            <span className="hidden sm:inline">
-              {theme === 'dark' ? 'Tampilan terang' : 'Tampilan gelap'}
-            </span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <LinkButton to="/auth/login" variant="secondary" className="hidden sm:inline-flex">
+              Masuk
+            </LinkButton>
+            <LinkButton to="/auth/register" className="hidden sm:inline-flex">
+              Daftar
+            </LinkButton>
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={
+                theme === 'dark' ? 'Ganti ke tampilan terang' : 'Ganti ke tampilan gelap'
+              }
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-line bg-panel px-3 text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-hover hover:text-ink"
+            >
+              {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+              <span className="hidden sm:inline">
+                {theme === 'dark' ? 'Tampilan terang' : 'Tampilan gelap'}
+              </span>
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-        <AuthBootstrapState>
-          <Outlet />
-        </AuthBootstrapState>
+        <Outlet />
       </main>
 
       <footer className="border-t border-line-soft bg-nav/60">

@@ -1,5 +1,6 @@
-import { Badge } from '../components/ui/button';
+import { Badge, LinkButton } from '../components/ui/button';
 import { BackHomeLink } from '../components/States';
+import { useDocumentMeta } from '../hooks/use-document-meta';
 
 const PRINCIPLES = [
   {
@@ -20,6 +21,8 @@ const PRINCIPLES = [
 ] as const;
 
 export function AboutPage() {
+  useDocumentMeta('/tentang');
+
   return (
     <div className="space-y-8">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line-soft pb-6">
@@ -79,7 +82,10 @@ export function AboutPage() {
             hal-hal yang dapat dikelola di Penglaris AI.
           </p>
         </div>
-        <BackHomeLink />
+        <div className="flex flex-wrap items-center gap-3">
+          <BackHomeLink />
+          <LinkButton to="/auth/register">Buat akun</LinkButton>
+        </div>
       </section>
     </div>
   );

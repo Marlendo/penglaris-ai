@@ -4,6 +4,7 @@ import { ProtectedLayout } from '../components/ProtectedLayout';
 import { NotFoundState, RouteErrorState } from '../components/States';
 import { HomePage } from '../pages/HomePage';
 import { AboutPage } from '../pages/AboutPage';
+import { SharePage } from '../pages/SharePage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { OrganizationsPage } from '../pages/OrganizationsPage';
 import { ChannelsPage } from '../pages/ChannelsPage';
@@ -29,6 +30,9 @@ export const routeObjects: RouteObject[] = [
     children: [
       { index: true, element: <HomePage /> },
       { path: 'tentang', element: <AboutPage /> },
+      { path: 'share/analytics/:token', element: <SharePage kind="analytics" /> },
+      { path: 'share/campaign/:token', element: <SharePage kind="campaign" /> },
+      { path: 'share/design/:token', element: <SharePage kind="design" /> },
       { path: 'auth', element: <RegisterPage /> },
       { path: 'auth/login', element: <LoginPage /> },
       { path: 'auth/forgot', element: <ForgotPage /> },
