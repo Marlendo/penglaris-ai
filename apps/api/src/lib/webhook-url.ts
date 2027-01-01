@@ -223,8 +223,13 @@ export function assertSafeUrlShape(
   }
   const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
   const loopback = LOOPBACK_NAMES.includes(host);
+  // S6 menolak localhost/host.docker.internal/*.localhost pada pembuatan URL;
+  // `allowLoopbackHttp` adalah opt-in dev legacy yang membuka http untuk loopback
+  // (termasuk `localhost`, padanan webhook.url.validator.ts:165-171).
   const forbiddenName =
-    host === 'localhost' || host === 'host.docker.internal' || host.endsWith('.localhost');
+    (host === 'localhost' && options.allowLoopbackHttp !== true) ||
+    host === 'host.docker.internal' ||
+    host.endsWith('.localhost');
   const allowHttp =
     options.allowHttp === true || (options.allowLoopbackHttp === true && loopback);
   if (

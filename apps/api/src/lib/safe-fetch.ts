@@ -1,18 +1,19 @@
 import net from 'node:net';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { assertSafeUrlShape, isBlockedIp } from './webhook-url';
+import { releaseTransport, undiciSafeFetch } from './undici-transport';
 
 /**
- * Port SSRF-safe ke runtime Bun. Pilihan (a): validasi URL + resolusi DNS
- * (lookup all) sebelum fetch asli dengan Bun.fetch. Bun 1.4.5 tidak mendukung
- * undici Agent/dispatcher (DNS pinning) pada global fetch, dan tidak ada opsi
- * TLS servername + IP-pin yang dapat dibuktikan — sehingga residu TOCTOU /
- * DNS-rebinding masih ada antara pemeriksaan DNS dan koneksi Bun.fetch.
- * TIDAK setara dengan ssrf.safe.dispatcher.ts di Node/undici.
+ * Port SSRF-safe ke runtime Bun dengan DNS-pinning undici (S1a):
+ * `assertSafeUrlShape` + `assertResolvedSafe` di awal tiap hop, LALU
+ * `undiciSafeFetch` (Agent undici 6.29.2 npm dengan `connect.lookup` kustom)
+ * melakukan resolusi + pemeriksaan kedua tepat sebelum `net.connect`, sehingga
+ * flip DNS antara checker dan koneksi ditolak saat connect (paritas
+ * ssrf.safe.dispatcher.ts). `deps.fetchImpl` yang diinjeksi unit test
+ * menggantikan transport ini sepenuhnya (jalur fake tanpa network).
  *
- * `ipFamily`: ditegakkan pada hasil resolusi yang terlihat oleh checker,
- * TETAPI pada opsi (a) keluarga koneksi aktual Bun.fetch TIDAK terjamin —
- * jangan mengira opsi ini menutup varian P1-1 (A publik + AAAA privat).
+ * `ipFamily`: ditegakkan baik pada checker maupun pada `connect.lookup`
+ * (keluarga koneksi aktual), menutup varian P1-1 (A publik + AAAA privat).
  *
  * Kebijakan redirect default aman (S2): method non-idempoten tidak mengikuti
  * 301/302/303, 307/308 hanya same-origin; body & header sensitif tidak ikut
@@ -271,7 +272,7 @@ export async function safeFetch(
   deps: SafeFetchDeps = {},
 ): Promise<Response> {
   const env = deps.env ?? process.env;
-  const fetchImpl = deps.fetchImpl ?? globalThis.fetch;
+  const fetchImpl = deps.fetchImpl;
   const callerSignal = init?.signal ?? undefined;
   const callerOwnsDeadline = init?.timeoutMs === 0 && !!callerSignal;
   const timeoutMs = callerOwnsDeadline
@@ -320,14 +321,22 @@ export async function safeFetch(
 
     let response: Response;
     try {
-      response = await raceWithSignal(
-        Promise.resolve(fetchImpl(parsed.toString(), {
-          ...(requestInit as RequestInit),
-          signal,
-          redirect: 'manual',
-        })),
-        signal,
-      );
+      const exec: Promise<Response> = fetchImpl
+        ? Promise.resolve(fetchImpl(parsed.toString(), {
+            ...(requestInit as RequestInit),
+            signal,
+            redirect: 'manual',
+          }))
+        : undiciSafeFetch(parsed.toString(), {
+            ...(requestInit as RequestInit),
+            signal,
+            redirect: 'manual',
+          }, {
+            resolveImpl: deps.resolveImpl,
+            env,
+            ipFamily: currentInit?.ipFamily,
+          });
+      response = await raceWithSignal(exec, signal);
     } catch (err) {
       if (err instanceof SafeFetchError) throw err;
       if ((err as { name?: string })?.name === 'TimeoutError' ||
@@ -344,66 +353,77 @@ export async function safeFetch(
       !response.headers ||
       typeof response.headers.get !== 'function'
     ) {
+      releaseTransport(response);
       throw upstreamError();
     }
 
-    if (response.status >= 300 && response.status < 400) {
-      const location = response.headers.get('location');
-      const method = (requestInit.method ?? currentInit?.method ?? 'GET').toUpperCase();
-      let target: URL;
-      try {
-        if (!location) throw new Error('missing location');
-        target = new URL(location, parsed.toString());
-      } catch {
+    try {
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location');
+        const method = (requestInit.method ?? currentInit?.method ?? 'GET').toUpperCase();
+        let target: URL;
+        try {
+          if (!location) throw new Error('missing location');
+          target = new URL(location, parsed.toString());
+        } catch {
+          await cancelBody(response);
+          throw blocked();
+        }
+        const targetOrigin = originOf(target.toString());
+        const crossOrigin = targetOrigin !== originalOrigin || leftOriginalOrigin;
+        const nonIdempotent = NON_IDEMPOTENT_METHODS.has(method);
+
+        // S2: kebijakan default aman.
+        // - non-idempoten: 301/302/303 tidak diikuti; 307/308 hanya same-origin.
+        // - idempoten: ikuti, tetapi header sensitif & body tidak ikut lintas origin.
+        let follow = true;
+        if (nonIdempotent) {
+          if (response.status === 307 || response.status === 308) {
+            follow = !crossOrigin;
+          } else {
+            follow = false;
+          }
+        }
+        if (!follow) {
+          // Kembalikan respons 3xx apa adanya (status/header/body utuh, tanpa follow).
+          const body = await readBounded(response, maxBytes, signal);
+          return new Response(body as unknown as BodyInit, {
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers,
+          });
+        }
+        if (crossOrigin) {
+          // 301/302/303 pada method idempoten non-GET/HEAD → GET tanpa body.
+          const convertToGet =
+            !nonIdempotent && (response.status === 301 || response.status === 302 || response.status === 303) &&
+            method !== 'GET' && method !== 'HEAD';
+          currentInit = stripSensitiveHeaders(currentInit, true);
+          if (convertToGet && currentInit) {
+            currentInit = { ...currentInit, method: 'GET' };
+          }
+          leftOriginalOrigin = true;
+        }
         await cancelBody(response);
-        throw blocked();
+        currentUrl = target.toString();
+        continue;
       }
-      const targetOrigin = originOf(target.toString());
-      const crossOrigin = targetOrigin !== originalOrigin || leftOriginalOrigin;
-      const nonIdempotent = NON_IDEMPOTENT_METHODS.has(method);
 
-      // S2: kebijakan default aman.
-      // - non-idempoten: 301/302/303 tidak diikuti; 307/308 hanya same-origin.
-      // - idempoten: ikuti, tetapi header sensitif & body tidak ikut lintas origin.
-      let follow = true;
-      if (nonIdempotent) {
-        if (response.status === 307 || response.status === 308) {
-          follow = !crossOrigin;
-        } else {
-          follow = false;
-        }
+      const declared = Number(response.headers.get('content-length'));
+      if (Number.isFinite(declared) && declared > maxBytes) {
+        await cancelBody(response);
+        throw tooLarge();
       }
-      if (!follow) {
-        // Kembalikan respons 3xx apa adanya; body-nya tidak dikonsumsi/diteruskan.
-        return response;
-      }
-      if (crossOrigin) {
-        // 301/302/303 pada method idempoten non-GET/HEAD → GET tanpa body.
-        const convertToGet =
-          !nonIdempotent && (response.status === 301 || response.status === 302 || response.status === 303) &&
-          method !== 'GET' && method !== 'HEAD';
-        currentInit = stripSensitiveHeaders(currentInit, true);
-        if (convertToGet && currentInit) {
-          currentInit = { ...currentInit, method: 'GET' };
-        }
-        leftOriginalOrigin = true;
-      }
-      await cancelBody(response);
-      currentUrl = target.toString();
-      continue;
+      const body = await readBounded(response, maxBytes, signal);
+      return new Response(body as unknown as BodyInit, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    } finally {
+      // Agent undici dilepas SETELAH body dibaca/di-cancel, bukan saat header tiba.
+      releaseTransport(response);
     }
-
-    const declared = Number(response.headers.get('content-length'));
-    if (Number.isFinite(declared) && declared > maxBytes) {
-      await cancelBody(response);
-      throw tooLarge();
-    }
-    const body = await readBounded(response, maxBytes, signal);
-    return new Response(body as unknown as BodyInit, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: response.headers,
-    });
   }
 
   throw tooManyRedirects();
