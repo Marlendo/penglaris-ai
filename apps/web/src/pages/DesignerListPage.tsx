@@ -18,6 +18,7 @@ import { Button } from '../components/ui/form/button';
 import { PageSkeleton } from '../components/States';
 import { DesignPreview, NO_EDITOR_COPY } from '../components/designs/DesignPreview';
 import { DesignTemplatesPanel } from '../components/design-templates/DesignTemplatesPanel';
+import { DesignBatchesPanel } from '../components/design-batches/DesignBatchesPanel';
 import { useDesignsListQuery } from '../hooks/use-design-queries';
 
 const EMPTY_FORM: DesignFormValues = { name: '', width: '', height: '' };
@@ -317,6 +318,7 @@ export function DesignerListPage() {
       </section>
 
       <DesignTemplatesPanel />
+      <DesignBatchesPanel />
     </div>
   );
 }
