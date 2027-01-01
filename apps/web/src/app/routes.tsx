@@ -1,10 +1,20 @@
-import { createBrowserRouter } from 'react-router';
+import type { RouteObject } from 'react-router';
 import { AppShell } from '../components/AppShell';
 import { NotFoundState, RouteErrorState } from '../components/States';
-import { AboutPage } from '../pages/AboutPage';
 import { HomePage } from '../pages/HomePage';
+import { AboutPage } from '../pages/AboutPage';
+import { LoginPage } from '../pages/auth/LoginPage';
+import { RegisterPage } from '../pages/auth/RegisterPage';
+import {
+  ActivateCodePage,
+  ActivatePage,
+  ForgotPage,
+  ForgotReturnPage,
+  LoginRequiredPage,
+} from '../pages/auth/AuthAuxiliaryPages';
 
-export const routes = [
+/** Konfigurasi route murni (tanpa createBrowserRouter) agar dapat diuji di luar DOM. */
+export const routeObjects: RouteObject[] = [
   {
     path: '/',
     element: <AppShell />,
@@ -12,9 +22,14 @@ export const routes = [
     children: [
       { index: true, element: <HomePage /> },
       { path: 'tentang', element: <AboutPage /> },
+      { path: 'auth', element: <RegisterPage /> },
+      { path: 'auth/login', element: <LoginPage /> },
+      { path: 'auth/forgot', element: <ForgotPage /> },
+      { path: 'auth/forgot/:token', element: <ForgotReturnPage /> },
+      { path: 'auth/activate', element: <ActivatePage /> },
+      { path: 'auth/activate/:code', element: <ActivateCodePage /> },
+      { path: 'auth/login-required', element: <LoginRequiredPage /> },
       { path: '*', element: <NotFoundState /> },
     ],
   },
 ];
-
-export const router = createBrowserRouter(routes);

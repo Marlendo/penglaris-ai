@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { NAV_ITEMS, PRODUCT_NAME } from '../app/navigation';
+import { AuthBootstrapState } from './AuthBootstrapState';
 import { BrandMark, MoonIcon, SunIcon } from './ui/icons';
 
 function useTheme() {
@@ -84,7 +85,9 @@ export function AppShell() {
       </header>
 
       <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-        <Outlet />
+        <AuthBootstrapState>
+          <Outlet />
+        </AuthBootstrapState>
       </main>
 
       <footer className="border-t border-line-soft bg-nav/60">
