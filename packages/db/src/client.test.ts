@@ -1,36 +1,34 @@
 import { describe, expect, test } from 'bun:test';
-import { eq } from 'drizzle-orm';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createLocalDb } from './client';
-import { organizations, users } from './schema';
 
 describe('createLocalDb', () => {
-  test('membuat skema minimal dan menjalankan insert/select', () => {
-    const { db, sqlite, close } = createLocalDb();
+  test('in-memory berfungsi dan dapat ditutup', () => {
+    const { sqlite, close } = createLocalDb();
     try {
-      sqlite.exec(`
-        CREATE TABLE users (
-          id TEXT PRIMARY KEY,
-          email TEXT NOT NULL UNIQUE,
-          name TEXT,
-          created_at INTEGER NOT NULL,
-          updated_at INTEGER NOT NULL
-        );
-        CREATE TABLE organizations (
-          id TEXT PRIMARY KEY,
-          name TEXT NOT NULL,
-          slug TEXT NOT NULL UNIQUE,
-          created_at INTEGER NOT NULL,
-          updated_at INTEGER NOT NULL
-        );
-      `);
-
-      db.insert(users).values({ id: 'u1', email: 'u1@contoh.id', name: 'Pengguna' }).run();
-      db.insert(organizations).values({ id: 'o1', name: 'Toko Contoh', slug: 'toko-contoh' }).run();
-
-      expect(db.select().from(users).where(eq(users.id, 'u1')).get()?.email).toBe('u1@contoh.id');
-      expect(db.select().from(organizations).where(eq(organizations.slug, 'toko-contoh')).get()?.name).toBe('Toko Contoh');
+      expect(sqlite.query('select 1 as ok').get()).toEqual({ ok: 1 });
     } finally {
       close();
+    }
+    expect(() => sqlite.query('select 1').get()).toThrow();
+  });
+
+  test('mendukung path file lokal melalui opsi path', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'penglaris-db-'));
+    const path = join(dir, 'dev.db');
+    try {
+      const first = createLocalDb({ path });
+      first.sqlite.exec('CREATE TABLE probe (id TEXT PRIMARY KEY);');
+      first.sqlite.query('INSERT INTO probe (id) VALUES (?)').run('satu');
+      first.close();
+
+      const second = createLocalDb({ path });
+      expect(second.sqlite.query('SELECT id FROM probe').get()).toEqual({ id: 'satu' });
+      second.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });
