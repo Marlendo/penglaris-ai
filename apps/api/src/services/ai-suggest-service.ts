@@ -6,7 +6,8 @@ import { decryptSecret, isEncrypted } from '../lib/encryption';
 import { safeFetch, SafeFetchError, type SafeFetchDeps } from '../lib/safe-fetch';
 
 /**
- * Pilot AI generation 4ax/4ay/4az: {apertus, kimi, zai, nvidia} × POST /ai/suggest
+ * Pilot AI generation 4ax/4ay/4az/4ba:
+ * {apertus, kimi, zai, nvidia, demonroute} × POST /ai/suggest
  * (security_0001_ai-suggest-pilot A1–A14 berlaku identik per provider).
  *
  * Satu-satunya permukaan publik method `suggest({orgId,userId,prefix})`. Semua
@@ -19,7 +20,7 @@ import { safeFetch, SafeFetchError, type SafeFetchDeps } from '../lib/safe-fetch
  * (reservasi atomik terdistribusi + re-review security) sebelum diizinkan.
  */
 interface AiSuggestProviderSpec {
-  readonly identifier: 'apertus' | 'kimi' | 'zai' | 'nvidia';
+  readonly identifier: 'apertus' | 'kimi' | 'zai' | 'nvidia' | 'demonroute';
   readonly chatUrl: string;
   readonly defaultModel: string;
   /** Katalog model statis adapter legacy (bukan dari config tenant). */
@@ -32,6 +33,7 @@ interface AiSuggestProviderSpec {
  * - kimi: libraries/providers/kimi/src/v1/ai.adapter.ts:12-54 + metadata.ts:20-24
  * - zai: libraries/providers/zai/src/v1/ai.adapter.ts:12-56 + metadata.ts:20-25
  * - nvidia: libraries/providers/nvidia/src/v1/ai.adapter.ts:10-63 + metadata.ts:20-25
+ * - demonroute: libraries/providers/demonroute/src/v1/ai.adapter.ts:8-32 + metadata.ts:17-25
  * Lifecycle/version tervalidasi dari katalog port 4k (lib/ai-provider-catalog.ts:20-60).
  */
 const SUGGEST_PROVIDER_SPECS: ReadonlyMap<string, AiSuggestProviderSpec> = new Map([
@@ -67,6 +69,12 @@ const SUGGEST_PROVIDER_SPECS: ReadonlyMap<string, AiSuggestProviderSpec> = new M
       'nvidia/llama-3.3-nemotron-super-49b-v1.5', 'nvidia/llama-3.1-nemotron-ultra-253b-v1',
       'nvidia/llama-3.1-nemotron-70b-instruct', 'nvidia/nemotron-nano-9b-v2',
     ]),
+  }],
+  ['demonroute', {
+    identifier: 'demonroute',
+    chatUrl: 'https://api.demonroute.com/v1/chat/completions',
+    defaultModel: 'NousResearch/Hermes-3-Llama-3.1-8B', // metadata.ts:21 low-reasoning[0], katalog ai.adapter.ts:8-19
+    catalogModels: new Set(['NousResearch/Hermes-3-Llama-3.1-8B']),
   }],
 ]);
 // Invariant spec: defaultModel wajib anggota katalog statis provider itu.
