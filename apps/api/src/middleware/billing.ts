@@ -4,6 +4,7 @@ import { AppError } from '@penglaris/domain';
 import type { LocalDbClient } from '@penglaris/db';
 import { credits, organizations, subscriptions } from '@penglaris/db';
 import { isBillingEnabled } from '../lib/config';
+import { effectiveBrandKits } from '../lib/brand-quota';
 import type { AppEnv } from '../lib/context';
 import { resolveOrgContext } from '../lib/org-context';
 
@@ -50,6 +51,28 @@ export function billingGuard(db: LocalDbClient, options: { creditType?: string }
       }
     }
 
+    await next();
+  });
+}
+
+/**
+ * `@CheckPolicies([action, Sections.BRANDS])` (permissions.service.ts:247-256):
+ * read/update/delete butuh kuota brand_kits > 0; create butuh jumlah brand
+ * saat ini < brand_kits. Ortogonal terhadap RBAC; isSuperAdmin tidak bypass.
+ */
+export function brandKitGuard(
+  db: LocalDbClient,
+  action: 'read' | 'create' | 'update' | 'delete',
+  countBrands: (orgId: string) => number,
+) {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    if (!isBillingEnabled()) return next();
+    const orgId = c.get('orgId') ?? (await resolveOrgContext(c, db));
+    const quota = effectiveBrandKits(db, orgId);
+    const allowed = action === 'create' ? countBrands(orgId) < quota : quota > 0;
+    if (!allowed) {
+      throw new AppError(402, 'PAYMENT_REQUIRED', PAYMENT_MESSAGE);
+    }
     await next();
   });
 }
