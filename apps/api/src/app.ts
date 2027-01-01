@@ -29,6 +29,7 @@ import { createSignaturesRoute } from './routes/signatures';
 import { createApprovedAppsRoute } from './routes/approved-apps';
 import { createOrgPortabilityReadRoute } from './routes/org-portability-read';
 import { createStockMediaRoute } from './routes/stock-media';
+import { createSocialCommentsReadRoute } from './routes/social-comments-read';
 import { createApiKeyRoute } from './routes/api-keys';
 import { createAnnouncementsRoute } from './routes/announcements';
 import { createDesignRoute } from './routes/designs';
@@ -69,6 +70,9 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', echoRoute);
   app.route('/', createAuthRoute(new AuthService(db, deps.jwtSecret), { db, jwtSecret: deps.jwtSecret }));
   app.route('/', createOrganizationRoute(new OrganizationService(db), { db, jwtSecret: deps.jwtSecret }));
+  // Social-comments read harus lebih dulu dari `/posts/:id` (4b) agar
+  // `/posts/inbox*` tidak tertangkap parameter dinamis.
+  app.route('/', createSocialCommentsReadRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createPostRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createSetRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createIntegrationRoute({ db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey }));
