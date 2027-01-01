@@ -25,6 +25,7 @@ export interface AppDependencies {
   db?: LocalDbClient;
   jwtSecret?: string;
   encryptionKey?: string;
+  notificationService?: NotificationService;
 }
 
 export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
@@ -43,8 +44,8 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createIntegrationRoute({ db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey }));
   app.route('/', createProviderRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createFileRoute({ db, jwtSecret: deps.jwtSecret }));
-  // Satu instance chokepoint untuk seluruh notifikasi user-facing.
-  const notificationService = new NotificationService(db);
+  // Satu instance chokepoint untuk seluruh notifikasi user-facing (HTTP + jobs).
+  const notificationService = deps.notificationService ?? new NotificationService(db);
   app.route('/', createNotificationRoute({ db, jwtSecret: deps.jwtSecret, service: notificationService }));
   app.route('/', createCampaignRoute({ db, jwtSecret: deps.jwtSecret, notificationService }));
   app.route('/', createAuthRecoveryRoute({ db }));

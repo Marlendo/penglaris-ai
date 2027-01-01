@@ -252,7 +252,11 @@ export class PostService {
     }
 
     const publishDate = input.publishDate ? new Date(input.publishDate) : existing.publishDate;
-    assertSchedulableDate(publishDate, targetState);
+    // Retry ERROR→QUEUE mengikuti posts.service.ts:2146-2155: post yang sudah
+    // jatuh tempo boleh kembali antre tanpa penolakan "masa lalu" saat create.
+    const isRetry =
+      existing.state === 'ERROR' && input.state === 'QUEUE' && !input.publishDate;
+    if (!isRetry) assertSchedulableDate(publishDate, targetState);
 
     this.db
       .update(posts)
