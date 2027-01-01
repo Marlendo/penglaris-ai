@@ -176,3 +176,5 @@ Gate per area: build Vite hijau, screenshot desktop+mobile, 4 state (loading/emp
 - Phase 5 settings AI berjalan (FE): halaman `/settings/ai` mengikuti kontrak 4k (katalog 31, config metadata-only, status, spend read).
 - Phase 4l (selesai): API keys (format legacy `pm_live_`, hash SHA-256 + prefix, plaintext sekali tampil, revoke soft, rotate; scoped user+org; `verifyApiKey` internal tanpa middleware publik; tanpa kolom scopes — tidak dikarang) + announcements (list auth, create/delete superadmin 403, whitelist) + audit log read scoped org; commit 2100312a terverifikasi PM (test 72 pass).
 - Phase 4m berjalan (BE): design CRUD scoped org + versions sejauh schema mendukung (tanpa render engine).
+- Phase 5 settings AI (selesai): `/settings/ai` + `llm-providers` — status org jujur, katalog 31, config metadata-only (apiKey password-only, body hanya field terisi), spend read; commit d5117b7a terverifikasi PM (test 129 pass, smoke integrasi FE↔BE oleh FE lulus). Brands/prompt/model-defaults belum dipasang (endpoint BE belum ada).
+- Phase 5 settings shortlink + API keys berjalan (FE): kontrak 4j/4l siap; plaintext API key hanya sekali tampil di UI.
