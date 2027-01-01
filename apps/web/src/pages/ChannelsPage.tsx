@@ -30,6 +30,7 @@ import { OAuth2ConnectCard } from '../components/channels/OAuth2ConnectCard';
 import { DevToChannelCard } from '../components/channels/DevToChannelCard';
 import { MastodonConnectCard } from '../components/channels/MastodonConnectCard';
 import { G2InstanceConnectCard } from '../components/channels/G2InstanceConnectCard';
+import { FacebookConnectCard } from '../components/channels/FacebookConnectCard';
 
 function GeneralError({
   message,
@@ -473,6 +474,17 @@ export function ChannelsPage() {
             integrationsError={integrationsQuery.error?.message || null}
             onIntegrationsRetry={integrationsQuery.retry}
             channels={integrationsQuery.channels}
+          />
+          <FacebookConnectCard
+            configStatus={configQuery.status}
+            configError={configQuery.error?.message || null}
+            onConfigRetry={configQuery.retry}
+            metadata={configQuery.metadata}
+            integrationsStatus={integrationsQuery.status}
+            integrationsError={integrationsQuery.error?.message || null}
+            onIntegrationsRetry={integrationsQuery.retry}
+            channels={integrationsQuery.channels}
+            onFocusConfigForm={focusConfigForm}
           />
           <DevToChannelCard
             status={integrationsQuery.status}
