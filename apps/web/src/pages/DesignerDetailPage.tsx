@@ -15,6 +15,7 @@ import { EmptyState } from '../components/ui/empty-state';
 import { Button } from '../components/ui/form/button';
 import { PageSkeleton } from '../components/States';
 import { DesignPreview, NO_EDITOR_COPY } from '../components/designs/DesignPreview';
+import { DesignTemplateDetailPanel } from '../components/design-templates/TemplateDetailPanel';
 import { useDesignDetailQuery, useDesignVersionsQuery } from '../hooks/use-design-queries';
 
 function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
@@ -36,6 +37,7 @@ function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void 
 export function DesignerDetailPage() {
   const [searchParams] = useSearchParams();
   const designId = searchParams.get('designId')?.trim() || null;
+  const templateId = searchParams.get('templateId')?.trim() || null;
   const navigate = useNavigate();
   const detail = useDesignDetailQuery(designId);
   const versions = useDesignVersionsQuery(designId);
@@ -50,6 +52,9 @@ export function DesignerDetailPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // Rute /media/designer/view yang sama; mode template memakai ?templateId=.
+  if (templateId) return <DesignTemplateDetailPanel templateId={templateId} />;
 
   if (!designId) {
     return (

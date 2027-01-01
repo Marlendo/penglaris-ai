@@ -1,6 +1,6 @@
 import { Button } from '../ui/form/button';
 
-export function SettingsErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function SettingsErrorBox({ message, onRetry }: { message: string | null; onRetry?: () => void }) {
   return (
     <div
       role="alert"

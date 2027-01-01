@@ -218,8 +218,10 @@ export class ApiError extends Error {
   readonly status: number;
   readonly field?: MappedError['field'];
   readonly kind: MappedError['kind'];
+  /** Hanya untuk percabangan perilaku (mis. konfirmasi kedua), TIDAK pernah dirender. */
+  readonly rawMessage?: string;
 
-  constructor(code: string | undefined, status: number) {
+  constructor(code: string | undefined, status: number, rawMessage?: string) {
     const mapped = mapApiError(code, status);
     super(mapped.message);
     this.name = 'ApiError';
@@ -227,6 +229,7 @@ export class ApiError extends Error {
     this.status = status;
     this.field = mapped.field;
     this.kind = mapped.kind;
+    this.rawMessage = rawMessage;
   }
 }
 
@@ -289,7 +292,7 @@ export async function apiRequest<T>(
   if (payload?.success === true || (response.ok && payload && 'data' in payload)) {
     return payload.data as T;
   }
-  throw new ApiError(payload?.code, response.status);
+  throw new ApiError(payload?.code, response.status, payload?.message);
 }
 
 /**
@@ -323,5 +326,5 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
   if (payload?.success === true || (response.ok && payload && 'data' in payload)) {
     return payload.data as T;
   }
-  throw new ApiError(payload?.code, response.status);
+  throw new ApiError(payload?.code, response.status, payload?.message);
 }
