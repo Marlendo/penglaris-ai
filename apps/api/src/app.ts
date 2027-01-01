@@ -30,6 +30,11 @@ import { createWebhookRoute } from './routes/webhooks';
 import { createBrandRoute } from './routes/brands';
 import { createPromptRoute } from './routes/prompts';
 import { createStorageRoute } from './routes/storage';
+import {
+  createCommsConfigRoute,
+  createVpnConfigRoute,
+  createContentPackConfigRoute,
+} from './routes/extended-configs';
 import { NotificationService } from './services/notification-service';
 import { AuthService } from './services/auth-service';
 import { OrganizationService } from './services/organization-service';
@@ -78,6 +83,9 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createBrandRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createPromptRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createStorageRoute({ db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey }));
+  app.route('/', createCommsConfigRoute({ db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey }));
+  app.route('/', createVpnConfigRoute({ db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey }));
+  app.route('/', createContentPackConfigRoute({ db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey }));
 
   app.notFound((c: AppContext) =>
     failure(c, 404, 'NOT_FOUND', 'Halaman atau layanan yang Anda cari tidak ditemukan.'),
