@@ -7,6 +7,7 @@ import { AboutPage } from '../pages/AboutPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { OrganizationsPage } from '../pages/OrganizationsPage';
 import { ChannelsPage } from '../pages/ChannelsPage';
+import { MediaPage } from '../pages/MediaPage';
 import { PostsPage } from '../pages/PostsPage';
 import { PostDetailPage } from '../pages/PostDetailPage';
 import { LoginPage } from '../pages/auth/LoginPage';
@@ -46,6 +47,7 @@ export const routeObjects: RouteObject[] = [
       { path: 'dashboard', element: <DashboardPage /> },
       { path: 'posts', element: <PostsPage /> },
       { path: 'posts/post/:id', element: <PostDetailPage /> },
+      { path: 'media', element: <MediaPage /> },
       { path: 'settings/channels', element: <ChannelsPage /> },
       { path: 'organizations', element: <OrganizationsPage /> },
     ],

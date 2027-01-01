@@ -272,3 +272,36 @@ export async function apiRequest<T>(
   }
   throw new ApiError(payload?.code, response.status);
 }
+
+/**
+ * Unggahan multipart: Content-Type boundary ditetapkan browser, bukan di sini.
+ * Cookie + CSRF dan pemetaan error mengikuti apiRequest.
+ */
+export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const csrf = readCookie(CSRF_COOKIE_NAME);
+  if (csrf) headers[CSRF_HEADER_NAME] = csrf;
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: formData,
+    });
+  } catch {
+    throw new ApiError('NETWORK_ERROR', 0);
+  }
+
+  let payload: ApiEnvelope<T> | undefined;
+  try {
+    payload = (await response.json()) as ApiEnvelope<T>;
+  } catch {
+    throw new ApiError(undefined, response.status);
+  }
+  if (payload?.success === true || (response.ok && payload && 'data' in payload)) {
+    return payload.data as T;
+  }
+  throw new ApiError(payload?.code, response.status);
+}
