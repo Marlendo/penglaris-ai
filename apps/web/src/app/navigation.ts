@@ -23,6 +23,8 @@ export const APP_NAV_ITEMS: readonly NavItem[] = [
   { to: '/dashboard', label: 'Dasbor' },
   { to: '/posts', label: 'Postingan' },
   { to: '/media', label: 'Media' },
+  { to: '/notifications', label: 'Notifikasi' },
+  { to: '/notifications/preferences', label: 'Preferensi notifikasi' },
   { to: '/settings/channels', label: 'Channel' },
   { to: '/organizations', label: 'Organisasi' },
 ] as const;

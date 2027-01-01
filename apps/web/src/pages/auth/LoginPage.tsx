@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FormProvider, useForm, type SubmitHandler } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError, isAuthField } from '../../api/client';
 import { authApi, extractUser } from '../../api/auth';
 import { useMe } from '../../auth/AuthProvider';
@@ -20,6 +20,8 @@ export function LoginPage() {
     defaultValues: { email: '', password: '' },
   });
   const navigate = useNavigate();
+  const location = useLocation();
+  const routeNotice = (location.state as { notice?: string } | null)?.notice ?? null;
   const { markAuthenticated } = useMe();
   const [submitting, setSubmitting] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
@@ -71,6 +73,14 @@ export function LoginPage() {
         </span>
       }
     >
+      {routeNotice && (
+        <div
+          role="status"
+          className="mb-4 rounded-lg border border-line bg-soft p-4 text-sm leading-6 text-ink"
+        >
+          {routeNotice}
+        </div>
+      )}
       <FormProvider {...form}>
         <form
           noValidate

@@ -128,6 +128,11 @@ const ERROR_MAP: Record<string, MappedError> = {
     message: 'Status postingan tidak dikenali. Pilih status lain lalu coba lagi.',
     kind: 'validation',
   },
+  AUTH_TOKEN_INVALID: {
+    message:
+      'Tautan atau kode tidak valid atau sudah kedaluwarsa. Minta tautan baru lalu coba lagi.',
+    kind: 'validation',
+  },
   ACCOUNT_NOT_ACTIVATED: {
     message: 'Akun Anda belum diaktifkan. Periksa email untuk tautan aktivasi.',
     kind: 'not-activated',
