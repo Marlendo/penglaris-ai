@@ -57,7 +57,9 @@ function toMetadata(row: IntegrationRow) {
     inBetweenSteps: row.inBetweenSteps,
     refreshNeeded: row.refreshNeeded,
     postingTimes: row.postingTimes,
-    customInstanceDetails: row.customInstanceDetails,
+    // G2-A5: blob `customInstanceDetails` berisi client_secret terenkripsi;
+    // ciphertext tidak boleh keluar lewat read-model (hanya boolean keberadaan).
+    hasCustomInstanceDetails: Boolean(row.customInstanceDetails),
     rootInternalId: row.rootInternalId,
     additionalSettings: row.additionalSettings,
     providerConfigId: row.providerConfigId,
@@ -272,6 +274,97 @@ export class IntegrationService {
           tokenExpiration: input.tokenExpiration ?? null,
           providerConfigId: input.providerConfigId,
           providerVersion: input.providerVersion ?? 'v1',
+          ...(input.picture ? { picture: input.picture } : {}),
+          ...(input.profile ? { profile: input.profile } : {}),
+          disabled: false,
+          inBetweenSteps: false,
+          refreshNeeded: false,
+        })
+        .run();
+    } catch {
+      throw new AppError(409, 'CONFLICT', 'Channel dengan identitas ini sudah terhubung.');
+    }
+    return { integration: toMetadata(this.scoped(orgId, id)), created: true };
+  }
+
+  /**
+   * Writer model A G2 (G2-A5/A9, laporan §4/§5): token akun dan blob kredensial
+   * dinamis dienkripsi `v2:`; `providerConfigId=null`, `tokenExpiration=null`,
+   * `refreshToken=null`. Lookup/kunci unik memakai `internalId` komposit
+   * `<accountId>@<hostnameKanonis>` agar dua instance tak bertabrakan.
+   * Dilarang insert mentah dari route/publisher.
+   */
+  async upsertDynamicInstanceIntegration(
+    orgId: string,
+    input: {
+      providerIdentifier: string;
+      internalId: string;
+      name: string;
+      token: string;
+      customInstanceDetails: string;
+      picture?: string;
+      profile?: string;
+    },
+  ): Promise<{ integration: ReturnType<typeof toMetadata>; created: boolean }> {
+    const encryptedToken = await encryptSecret(input.token, this.encryptionKey);
+    const encryptedBlob = await encryptSecret(input.customInstanceDetails, this.encryptionKey);
+    const existing = this.db
+      .select({ id: integrations.id })
+      .from(integrations)
+      .where(
+        and(
+          eq(integrations.organizationId, orgId),
+          eq(integrations.providerIdentifier, input.providerIdentifier),
+          eq(integrations.internalId, input.internalId),
+          isNull(integrations.deletedAt),
+        ),
+      )
+      .get();
+
+    if (existing) {
+      this.db
+        .update(integrations)
+        .set({
+          name: input.name,
+          token: encryptedToken,
+          refreshToken: null,
+          tokenExpiration: null,
+          providerConfigId: null,
+          customInstanceDetails: encryptedBlob,
+          ...(input.picture ? { picture: input.picture } : {}),
+          ...(input.profile ? { profile: input.profile } : {}),
+          disabled: false,
+          inBetweenSteps: false,
+          refreshNeeded: false,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(integrations.id, existing.id),
+            eq(integrations.organizationId, orgId),
+            isNull(integrations.deletedAt),
+          ),
+        )
+        .run();
+      return { integration: toMetadata(this.scoped(orgId, existing.id)), created: false };
+    }
+
+    const id = randomToken(16);
+    try {
+      this.db
+        .insert(integrations)
+        .values({
+          id,
+          organizationId: orgId,
+          providerIdentifier: input.providerIdentifier,
+          internalId: input.internalId,
+          name: input.name,
+          type: 'social',
+          token: encryptedToken,
+          refreshToken: null,
+          tokenExpiration: null,
+          providerConfigId: null,
+          customInstanceDetails: encryptedBlob,
           ...(input.picture ? { picture: input.picture } : {}),
           ...(input.profile ? { profile: input.profile } : {}),
           disabled: false,

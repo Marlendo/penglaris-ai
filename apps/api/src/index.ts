@@ -9,6 +9,7 @@ import { KickPublisher } from './services/kick-publisher';
 import { RedditPublisher } from './services/reddit-publisher';
 import { DevToPublisher } from './services/devto-publisher';
 import { SlackPublisher } from './services/slack-publisher';
+import { MastodonFamilyPublisher } from './services/mastodon-family-publisher';
 import { ProviderPublisher } from './services/provider-publisher';
 import { JobRunner } from './services/job-runner';
 import { NotificationService } from './services/notification-service';
@@ -30,14 +31,19 @@ const notificationService = new NotificationService(db);
 const webhookDispatcher = new WebhookDispatchService(db, process.env.JWT_SECRET);
 const app = createApp({ db, notificationService, webhookDispatcher });
 
-// Publisher produksi (Tumblr teks+foto; Kick/Reddit/Dev.to/Slack teks-saja): TANPA fetchImpl/resolveImpl (S7/P1-3/M8).
+// Publisher produksi (Tumblr teks+foto; Kick/Reddit/Dev.to/Slack/G2 Mastodon teks-saja): TANPA fetchImpl/resolveImpl (S7/P1-3/M8).
 const credentialsService = new ChannelCredentialsService(db, process.env.ENCRYPTION_KEY);
+const mastodonFamily = new MastodonFamilyPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY });
 const publisher = new ProviderPublisher({
   tumblr: new TumblrPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY, credentialsService }),
   kick: new KickPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY, credentialsService }),
   reddit: new RedditPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY, credentialsService }),
   devto: new DevToPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY }),
   slack: new SlackPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY }),
+  mastodon: mastodonFamily,
+  akkoma: mastodonFamily,
+  friendica: mastodonFamily,
+  gotosocial: mastodonFamily,
 });
 const runner = new JobRunner({
   db,
