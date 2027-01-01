@@ -176,32 +176,69 @@ export function normalizeRoles(payload: unknown): OrgRole[] {
     .filter((r): r is OrgRole => r !== null);
 }
 
+export type BillingStatus = 'active' | 'trial' | 'none';
+
+/** Kontrak aktual BE 4h: GET /organizations/:id/subscription */
 export interface SubscriptionDisplay {
   active: boolean;
+  status: BillingStatus;
   statusLabel: string;
   tierLabel: string;
   periodLabel: string;
   accessLabel: string;
   billingEnabled: boolean;
+  gateAllowsAccess: boolean;
+  isLifetime: boolean;
+  totalChannels: number | null;
+  cancelAtLabel: string | null;
+  gracePeriodEndLabel: string | null;
+  createdAtLabel: string | null;
+  updatedAtLabel: string | null;
 }
 
+function humanDate(value: unknown): string | null {
+  if (typeof value !== 'string' || !value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(date);
+}
+
+/** Whitelist: membuang `id` subscription dan seluruh id internal lainnya. */
 export function normalizeSubscription(payload: unknown): SubscriptionDisplay {
   const obj = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
   const raw = obj && obj.subscription && typeof obj.subscription === 'object'
     ? (obj.subscription as Record<string, unknown>)
     : null;
-  const status = typeof obj?.status === 'string' ? obj.status : 'none';
+  const status: BillingStatus =
+    obj?.status === 'active' || obj?.status === 'trial' ? obj.status : 'none';
   const statusLabel =
-    status === 'active' ? 'Aktif' : status === 'trial' ? 'Masa percobaan' : 'Tidak aktif';
-  const tier = typeof raw?.tier === 'string' ? raw.tier : null;
-  const period = typeof raw?.period === 'string' ? raw.period : null;
+    status === 'active'
+      ? 'Langganan aktif'
+      : status === 'trial'
+        ? 'Masa percobaan'
+        : 'Belum ada langganan aktif';
+  const tier = typeof raw?.tier === 'string' && raw.tier.trim() ? raw.tier.trim() : null;
+  const period = typeof raw?.period === 'string' && raw.period.trim() ? raw.period.trim() : null;
+  const gateAllowsAccess = obj?.gateAllowsAccess === true;
   return {
     active: obj?.active === true,
+    status,
     statusLabel,
+    /** Nilai tier/period apa adanya dari BE; tidak mengarang nama paket. */
     tierLabel: tier || 'Tidak ditentukan',
     periodLabel: period || 'Tidak ditentukan',
-    accessLabel: obj?.gateAllowsAccess === true ? 'Akses tersedia' : 'Akses terbatas',
+    accessLabel: gateAllowsAccess ? 'Akses tersedia' : 'Akses terbatas',
     billingEnabled: obj?.billingEnabled === true,
+    gateAllowsAccess,
+    isLifetime: raw?.isLifetime === true,
+    totalChannels:
+      typeof raw?.totalChannels === 'number' && Number.isFinite(raw.totalChannels)
+        ? raw.totalChannels
+        : null,
+    cancelAtLabel: humanDate(raw?.cancelAt),
+    gracePeriodEndLabel: humanDate(raw?.gracePeriodEnd),
+    createdAtLabel: humanDate(raw?.createdAt),
+    updatedAtLabel: humanDate(raw?.updatedAt),
   };
 }
 

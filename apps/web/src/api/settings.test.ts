@@ -173,7 +173,7 @@ describe('body & path persis BE 4h + header X-Org-Id', () => {
       billingEnabled: true,
       subscription: { id: 'sub_secret', tier: 'PRO', period: 'monthly' },
     });
-    expect(sub.statusLabel).toBe('Aktif');
+    expect(sub.statusLabel).toBe('Langganan aktif');
     expect(sub.tierLabel).toBe('PRO');
     expect(sub.periodLabel).toBe('monthly');
     expect(JSON.stringify(sub)).not.toContain('sub_secret');
