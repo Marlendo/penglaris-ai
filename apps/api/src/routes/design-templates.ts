@@ -58,8 +58,7 @@ const listQuerySchema = z
  * Path & gate persis `DesignTemplateController` (`design.controller.ts:674-864`):
  * `/media/design-templates*` + RBAC `media:read/create/update/delete` +
  * `@CheckPolicies([..., Sections.MEDIA])` → `billingGuard` 402 (konsisten 4m).
- * Catatan: `apps/backend/src/services/auth/permissions/permissions.service.ts:239-244`
- * mengecualikan MEDIA dari paywall,
+ * Catatan: katalog izin legacy mengecualikan MEDIA dari paywall,
  * namun 4m memetakan policy yang sama ke `billingGuard`; 4w mengikuti 4m.
  * Export/animated preview & render ditunda (butuh job pipeline / renderer).
  */
