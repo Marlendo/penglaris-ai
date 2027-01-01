@@ -22,6 +22,7 @@ export const UNAUTHENTICATED_REDIRECT = '/auth/login';
 export const APP_NAV_ITEMS: readonly NavItem[] = [
   { to: '/dashboard', label: 'Dasbor' },
   { to: '/posts', label: 'Postingan' },
+  { to: '/campaigns', label: 'Kampanye' },
   { to: '/media', label: 'Media' },
   { to: '/notifications', label: 'Notifikasi' },
   { to: '/notifications/preferences', label: 'Preferensi notifikasi' },

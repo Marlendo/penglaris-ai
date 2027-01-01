@@ -15,6 +15,8 @@ export default defineConfig(({ mode }) => {
     '/api': {
       target: apiProxyTarget,
       changeOrigin: true,
+      // BE 4e memasang route di root (/auth/*, /campaigns/*); kontrak FE tetap /api/*.
+      rewrite: (requestPath: string) => requestPath.replace(/^\/api/, ''),
     },
   };
 

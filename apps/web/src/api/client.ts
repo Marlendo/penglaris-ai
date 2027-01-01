@@ -157,6 +157,10 @@ const ERROR_MAP: Record<string, MappedError> = {
     message: 'Sesi keamanan berakhir. Muat ulang halaman lalu coba lagi.',
     kind: 'validation',
   },
+  FORBIDDEN: {
+    message: 'Anda tidak memiliki izin untuk mengubah data ini. Hanya pembuat catatan yang dapat mengubah atau menghapusnya.',
+    kind: 'validation',
+  },
   CSRF_MISSING: {
     message: 'Sesi keamanan berakhir. Muat ulang halaman lalu coba lagi.',
     kind: 'validation',

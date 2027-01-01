@@ -9,6 +9,8 @@ import { DashboardPage } from '../pages/DashboardPage';
 import { OrganizationsPage } from '../pages/OrganizationsPage';
 import { ChannelsPage } from '../pages/ChannelsPage';
 import { MediaPage } from '../pages/MediaPage';
+import { CampaignsPage } from '../pages/CampaignsPage';
+import { CampaignDetailPage } from '../pages/CampaignDetailPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { NotificationPreferencesPage } from '../pages/NotificationPreferencesPage';
 import { PostsPage } from '../pages/PostsPage';
@@ -54,6 +56,8 @@ export const routeObjects: RouteObject[] = [
       { path: 'posts', element: <PostsPage /> },
       { path: 'posts/post/:id', element: <PostDetailPage /> },
       { path: 'media', element: <MediaPage /> },
+      { path: 'campaigns', element: <CampaignsPage /> },
+      { path: 'campaigns/:id', element: <CampaignDetailPage /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'notifications/preferences', element: <NotificationPreferencesPage /> },
       { path: 'settings/channels', element: <ChannelsPage /> },
