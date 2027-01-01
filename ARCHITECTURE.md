@@ -1,411 +1,224 @@
-# ARCHITECTURE.md
+# Arsitektur sistem — Penglaris AI
 
-System architecture of the Postmill monorepo for AI coding agents: structure, data flow,
-and invariants. This is not a how-to — task-oriented procedures live in `agents/*.md` and
-are cross-referenced by path. Every claim below was verified against the code at the time
-of writing; where this file and the code disagree, the code wins.
+Dokumen ini menjelaskan sistem **yang benar-benar berjalan** di stack Bun/Hono/Drizzle.
+Setiap klaim merujuk ke file:line aktual; bila bertentangan dengan `plan/` atau
+artefak lama, kode yang menang. Aturan pengembangan ada di
+[`AGENTS.md`](./AGENTS.md) dan [`agents/README.md`](./agents/README.md).
 
-Postmill is an open-source, AI-native platform to schedule social-media and chat posts to
-45+ channels: scheduled publishing, a calendar view, persisted analytics, team management
-(RBAC), and a media library with AI generation studios.
+## Layout & workspace
 
-## 1. System overview
+Root `package.json:17-22` mendeklarasikan workspaces Bun
+`["apps/api", "apps/web", "packages/db", "packages/domain"]` dengan lock
+`bun.lock`; dependencies root kosong, devDependencies hanya `eslint`,
+`prettier`, `typescript`, scripts root hanya `build`/`test` yang mendelegasikan
+(`package.json:23-34`).
 
-```
-  ┌──────────────┐  ┌──────────────┐  ┌─────────────────────┐
-  │   Browser    │  │  Extension   │  │ SDK / n8n / Zapier  │
-  │  (SPA user)  │  │ apps/extension│  │   (apps/sdk, API key)│
-  └──────┬───────┘  └──────┬───────┘  └──────────┬──────────┘
-         │                 │                     │
-         ▼                 │                     ▼
-  ┌─────────────────────┐  │            ┌─────────────────────┐
-  │  apps/frontend       │  │            │  Public REST API     │
-  │  Next.js App Router  │  │            │  /public/v1/*        │
-  │  port 4200           │  │            │  (PublicApiModule)   │
-  └─────────┬───────────┘  │            └──────────┬──────────┘
-            │ SWR via useFetch (@postmill-ai/helpers)          │
-            ▼                 ▼                     ▼
-  ┌───────────────────────────────────────────────────────────┐
-  │  apps/backend — thin NestJS REST API (port 3000)          │
-  │  controllers + middleware + Inngest serve (/api/inngest)  │
-  │  real logic lives in libraries/nestjs-libraries           │
-  └──────┬──────────────┬──────────────┬──────────┬───────────┘
-         ▼              ▼              ▼          ▼
-   PostgreSQL       Redis        Inngest      ProviderKernel
-   (Prisma 6.5,     (cache,      (all jobs:   (SOLE resolution path
-   schema +         throttle,    publish,     for every external
-   migrations in    queues)      analytics,   service: ai, media,
-   nestjs-libraries)             email, …)    social, storage, …)
-```
+- `apps/api` — Hono API; `createApp(deps)` merakit seluruh route, middleware,
+  dan satu instance bersama `NotificationService`, `WebhookDispatchService`,
+  `ChannelCredentialsService`, `IntegrationService`, `InMemoryCacheStore`
+  (`apps/api/src/app.ts:107-199`). Entry produksi `apps/api/src/index.ts:28-79`
+  membuka `Bun.serve` pada `PORT ?? 3000`, menjalankan `applyMigrations` +
+  `seedRbacCatalog`, merakit `ProviderPublisher` + `JobRunner`, lalu start
+  runner bila `JOBS_ENABLED !== 'false'`.
+- `apps/web` — Vite 6 / React 19 / React Router 7 / Tailwind 4; dev port 5174
+  strict dengan proxy `/api` → `VITE_API_PROXY_TARGET` (default
+  `http://localhost:3000`) dan rewrite buang `/api` (`apps/web/vite.config.ts:5-29`).
+- `packages/db` — schema Drizzle SQLite, klien lokal `bun:sqlite`, seed,
+  migrasi SQL; satu-satunya tempat API Bun-specific pada lapisan data
+  (`packages/db/src/client.ts:1-29`).
+- `packages/domain` — `CacheStore` + `InMemoryCacheStore` + `AppError` + tipe
+  envelope, bebas runtime (`packages/domain/src/index.ts:1-8`).
 
-One process, four external systems: the NestJS backend is the only server; the frontend
-is a Next.js SPA that talks to it over REST (`useFetch` + SWR); PostgreSQL holds all state
-via Prisma; Redis backs throttling, caching, and queues; Inngest is the only background-job
-orchestrator (its serve endpoint is hosted inside the backend itself at `/api/inngest`);
-and every third-party service (AI models, social channels, media generators, storage,
-short-links, VPN egress, email) is reached through the `ProviderKernel` — never through
-ad-hoc registries or env-key fallbacks.
+Tidak ada NestJS, Prisma, Inngest, Redis, Next.js, atau pnpm di stack baru.
 
-## 2. Repository layout
+## Alur request
 
-PNPM monorepo; workspaces driven by `pnpm --filter`. **pnpm only — never npm/yarn.**
+1. `requestIdMiddleware` menandai tiap request (`apps/api/src/app.ts:113`,
+   `middleware/request-id.ts`), dipakai `success()`/`failure()`
+   (`lib/envelope.ts:6-38`).
+2. `csrfGuard` global melindungi `POST/PUT/PATCH/DELETE` cookie-auth lewat
+   double-submit `csrf_token` cookie vs header `x-csrf-token`
+   (`apps/api/src/app.ts:114`, `middleware/csrf-guard.ts:7-36`);
+   `/auth/register` & `/auth/login` dikecualikan; Bearer/header `auth` dibebaskan.
+3. Route memasang `authGuard({db, jwtSecret})`: JWT HS256 + `exp` wajib
+   (`lib/jwt.ts:7-36`), identitas diambil ulang dari tabel `users`
+   (`middleware/auth-guard.ts:21-65`), sliding access cookie bila mendekati
+   kedaluwarsa 7 hari (`auth-guard.ts:19,55-58`).
+4. Konteks org diturunkan dari keanggotaan aktif terverifikasi, bukan input
+   mentah: `resolveOrgContext` memvalidasi kandidat `X-Org-Id` / `showorg` /
+   cookie `showorg` terhadap `userOrganizations` milik user
+   (`lib/org-context.ts:9-43`), atau route mengikat org lewat membership
+   (`routes/organizations.ts:16-23`).
+5. Gate opsional ortogonal: `requirePermission(db, resource, action)` → **403**
+   (`middleware/rbac.ts:19-78`, katalog 18 resource × 5 action = 90 di
+   `packages/db/src/seed/rbac.ts:9-34`; `isSuperAdmin` bypass RBAC);
+   `billingGuard(db, {creditType?})` → **402** bila tanpa langganan/trial aktif
+   atau kredit kurang (`middleware/billing.ts:17-55`; `isBillingEnabled()`
+   dari `BILLING_ENABLED`, `lib/config.ts:12-14`).
+6. Body divalidasi `parseJson` Zod `.strict()` → 400 untuk field asing
+   (`lib/validation.ts:6-19`).
+7. Route memanggil service, service memakai Drizzle `LocalDbClient`, lalu
+   mengembalikan `success()`; error ditangani `handleError` → envelope
+   `failure()` dengan pesan generik aman (`middleware/error-handler.ts:18-46`).
 
-| Path | What it is |
-|---|---|
-| `apps/backend` | Thin NestJS REST API: controllers, middleware, Inngest function definitions + serve handler at `/api/inngest`. Business logic does **not** live here. |
-| `apps/frontend` | Next.js App Router + React, port 4200, Tailwind 3, Sentry-instrumented. |
-| `apps/extension` | Browser extension. |
-| `apps/commands` | CLI commands. |
-| `apps/sdk` | Published SDK, npm name `@postmill-ai/postmill-sdk`. |
-| `libraries/nestjs-libraries` | The bulk of all server logic: services, managers, Prisma schema + migrations, repositories, Inngest activities, provider resolution. |
-| `libraries/helpers` | Shared isomorphic utilities: `useFetch` (`src/utils/custom.fetch.tsx`), `AuthService` JWT helpers, `ConfigurationChecker`. |
-| `libraries/react-shared-libraries` | Shared React components/hooks (canonical `Button`, `Input`), i18n (`useT`). |
-| `libraries/providers` | Unified provider framework: `kernel/` + ~150 provider packages, one directory per provider id. |
-| `tools/` | Repo-owned tooling, **not a workspace**: `tools/db` (migration/backfill helpers, incl. two CI schema gates) and `tools/codegen` (generators whose output is committed and drift-gated). |
-| `docker/` | All Docker artifacts except the three pinned at the root — `Dockerfile` (the published image), `docker-compose.yaml` (its directory sets the Compose project name, hence the volume prefix), and `.dockerignore` (read from the build-context root). |
-| `e2e/` | Playwright suite, auth setup, and seed data. |
-| `agents/` | Agent-facing how-to docs (see §11). |
+## Identitas, sesi & RBAC
 
-> Root `scripts/` is maintainer-local and gitignored — a fresh clone does not have it. Anything CI,
-> a workspace script, or a doc depends on belongs in `tools/`.
+- `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`,
+  `GET /auth/me` (`routes/auth.ts:33-66`). Password PBKDF2-SHA256 210.000
+  iterasi + perbandingan constant-time (`lib/crypto.ts:1-55`).
+- Cookie: `auth` & `refresh_token` HttpOnly, `csrf_token` non-HttpOnly,
+  `showorg`; `Secure` + `SameSite=None` hanya bila `NODE_ENV=production`
+  (`lib/cookies.ts:4-63`).
+- Refresh token disimpan sebagai `sha256Hex` di `sessions.tokenHash`;
+  rotasi menyimpan hash lama di `previousTokenHash`, reuse hash terrotasi
+  mencabut sesi, logout mencatat `revokedAt`
+  (`services/auth-service.ts:28-42,87-149`).
+- Peran org `appRoles`/`appRolePermissions`/`permissions` (5 peran sistem,
+  90 permission) ditanam idempoten oleh `seedRbacCatalog`
+  (`packages/db/src/seed/rbac.ts:34-162`).
 
-Import aliases (`tsconfig.base.json` `compilerOptions.paths`):
+## Skema database per klaster
 
-| Alias | Resolves to | Note |
+100 deklarasi `sqliteTable` di `packages/db/src/schema/*.ts` (99 tabel
+snake_case + `StripeEvent` dari `paymentEvents` di `billing.ts:71`), seluruhnya
+terbit dalam 2 file migrasi `packages/db/drizzle/0000_boring_rafael_vega.sql`
+dan `0001_peaceful_salo.sql`:
+
+| File | Jumlah | Tabel utama |
 |---|---|---|
-| `@postmill-ai/backend/*` | `apps/backend/src/*` | Alias only — the package's real name is `postmill-backend`. |
-| `@postmill-ai/frontend/*` | `apps/frontend/src/*` | |
-| `@postmill-ai/helpers/*` | `libraries/helpers/src/*` | Matches package name `@postmill-ai/helpers`. |
-| `@postmill-ai/nestjs-libraries/*` | `libraries/nestjs-libraries/src/*` | Matches package name. |
-| `@postmill-ai/react/*` | `libraries/react-shared-libraries/src/*` | **≠ package name** (`@postmill-ai/react-shared-libraries`). Import via the alias, not the package name. |
-| `@postmill-ai/extension/*` | `apps/extension/src/*` | |
-| `@postmill-ai/provider-kernel` | `libraries/providers/kernel/src` (+`/*`) | |
-| `@postmill-ai/provider-<id>` | `libraries/providers/<id>/src` (+`/*`) | One alias pair per provider package (~150). |
+| `schema/identity.ts` | 12 | `organizations`, `users`, `userProfiles`, `appRoles`, `permissions`, `appRolePermissions`, `userOrganizations`, `sessions`, `usedCodes`, `apiKeys`, `authTokens`, `authProviderConfigs` |
+| `schema/channels.ts` | 15 | `orgProviderConfigurations`, `integrations`, `oauthApps`, `oauthAuthorizations`, `instanceIdentity`, `federationGrants`, `featuredProviders`, `orgDefaultModels`, `orgShortLinkConfigs`, `shortLinks`, `shortLinkSnapshots`, `orgVpnConfigs`, `commsProviderConfigs`, `commsUserLinks`, `contentPackConfigs` |
+| `schema/scheduling.ts` | 14 | `posts`, `tags`, `tagsPosts`, `sets`, `autoPosts`, `plugs`, `mentions`, `errors`, `watchedAccounts`, `watchedAccountMetrics`, `campaigns`, `campaignNotes`, `campaignNoteReactions`, `campaignItems` |
+| `schema/media.ts` | 24 | `fileFolders`, `storageProviderConfigs`, `files`, `multipartUploads`, `mediaProviderConfigs`, `aiSystemSettings`, `aiOrgProviderConfigs`, `aiSpendLogs`, `aiBrandProfiles`, `aiPromptTemplates`, `aiSettingsAudits`, `aiMediaJobs`, `aiPromptLibraryItems`, `aiContentIndexes`, `designBatches`, `designTemplateFolders`, `designs`, `designVersions`, `designShares`, `designShareComments`, `designTemplates`, `designerRecentOpens`, `aiDesignerSessions`, `aiDesignerMessages` |
+| `schema/misc.ts` | 16 | `webhooks`, `integrationsToWebhooks`, `auditLogs`, `announcements`, `templateStoreSubmissions`, `templateStoreRegistrations`, `templateStorePairings`, `migrationLedger`, `inngestFunctionRuns`, `orgPortabilityJobs`, `mastraMessages`, `mastraResources`, `mastraScorers`, `mastraThreads`, `mastraTraces`, `mastraWorkflowSnapshot` |
+| `schema/notifications.ts` | 6 | `notifications`, `notificationReads`, `notificationPreferences`, `notificationDigestQueue`, `pushTokens`, `emailLogs` |
+| `schema/engagement.ts` | 4 | `comments`, `socialComments`, `postCommentReads`, `signatures` |
+| `schema/analytics.ts` | 6 | `analyticsSnapshots`, `postAnalyticsSnapshots`, `analyticsAnomalies`, `analyticsAlertRules`, `analyticsShares`, `popularPosts` |
+| `schema/billing.ts` | 3 | `credits`, `subscriptions`, `StripeEvent` (`paymentEvents`) |
 
-At runtime the backend resolves bare `@postmill-ai/provider-*` imports through
-`apps/backend/src/register-provider-paths.ts`, which must be the first import in
-`main.ts` (see §3).
+Klien `createLocalDb({path?})` memakai `process.env.DB_PATH ?? ':memory:'`
+dan `drizzle-orm/bun-sqlite` (`packages/db/src/client.ts:20-29`). Seluruh
+definisi sengaja bebas API `bun:sqlite` agar dapat dipakai ulang oleh
+`drizzle-orm/d1`; `applyMigrations(sqlite)` menjalankan SQL ter-commit dengan
+`PRAGMA foreign_keys = ON` (`packages/db/src/testing/migrate.ts:6-19`).
+Lihat [`agents/database.md`](./agents/database.md).
 
-Deep tour of the libraries: `agents/libraries.md`.
+## Publisher, OAuth & egress
 
-## 3. Request lifecycle
+- Kontrak `PostPublisher.publish(post, integration, credentials) →
+  {releaseURL?, externalId?}`; tanpa publisher terkonfigurasi,
+  `UnconfiguredPostPublisher` **gagal jujur** (`services/post-publisher.ts:12-37`).
+  `ProviderPublisher` memilih berdasarkan `integration.providerIdentifier`
+  (`services/provider-publisher.ts:5-12`); wiring produksi di
+  `apps/api/src/index.ts:43-62`.
+- Publisher yang benar-benar terpasang: **Tumblr, Kick, Reddit, Slack,
+  Mastodon family** (mastodon/akkoma/friendica/gotosocial), **Misskey family**
+  (misskey/sharkey), **Facebook two-step**, **Medium, Dev.to, Hashnode,
+  Bluesky**. Daftar ini batas yang boleh diklaim; semua channel lain
+  scope-cut permanen.
+- Bukti `PUBLISHED` di `JobRunner.processClaimed`: `claimDuePost` mengunci
+  `QUEUE → PUBLISHING` secara atomik (`services/job-runner.ts:56-70`); sebelum
+  UPDATE `PUBLISHED`, wajib ada `releaseURL` HTTPS valid **dan** `externalId`
+  dari respons tervalidasi, jika tidak → jalur `ERROR`
+  (`job-runner.ts:127-162`). Satu UPDATE atomik menulis `state`,
+  `releaseURL`, `releaseId`, `error=null`.
+- OAuth host-pinned: tabel spec satu file per keluarga
+  (`lib/oauth2-providers.ts:77,109,165,259`; `lib/facebook-two-step.ts:55`;
+  `lib/g2-mastodon.ts:49`; `lib/g2-misskey.ts:22`) dipasang lewat satu factory
+  `createOAuth2ConnectRoute` per provider (`app.ts:169-180`). Facebook
+  two-step **cache-only**: tidak ada baris integrasi sebelum `/select`
+  (`services/two-step-connect-service.ts`, `app.ts:188-198`). G2 Mastodon/
+  Misskey memvalidasi hostname instance dinamis melalui
+  `normalizeG2InstanceHost` (`lib/g2-instance-host.ts:11-35`).
+- Semua egress melewati `safeFetch` (`lib/safe-fetch.ts:261-390`) dengan
+  transport undici DNS-pinned (`lib/undici-transport.ts:20-22`), host literal,
+  no-follow 3xx untuk POST publisher, timeout/`maxBytes` eksplisit, dan
+  `allowLoopbackHttp` hanya opt-in.
 
-### Boot order (`apps/backend/src/main.ts`)
+## AI suggest & compliance
 
-1. `import './register-provider-paths'` — first line; installs the runtime resolver for
-   bare `@postmill-ai/provider-*` imports before any transitive require of a provider package.
-2. `initializeOtel()` (`@postmill-ai/nestjs-libraries/otel/initialize.otel`) — before Sentry
-   and before Nest creation so auto-instrumentations patch modules as they load; no-op
-   unless configured (`DEV_DISABLE_OPENTELEMETRY`).
-3. `initializeSentry('backend', true)` (`@postmill-ai/nestjs-libraries/sentry/initialize.sentry`).
-4. `BigInt.prototype.toJSON = Number` — Express `JSON.stringify` throws on BigInt columns
-   (e.g. `StorageProviderConfig.quotaBytes`); serialized as JS number.
-5. `NestFactory.create(AppModule, { rawBody: true, cors: … })` — CORS allowlist:
-   `FRONTEND_URL`, `http://localhost:6274` (Inngest dev), optional `MAIN_URL`.
-6. Single-run SIGTERM/SIGINT handler → close idle/websocket connections → drain HTTP for up to
-   5 seconds → force remaining HTTP connections → `app.close()` (then Redis/Prisma).
-7. Socket.IO `IoAdapter` on the same HTTP server (`/collaboration`, `/ai-designer` namespaces).
-8. `await startMcp(app)` — MCP server (`@postmill-ai/nestjs-libraries/chat/start.mcp`).
-9. Global `ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })`
-   — unknown DTO fields are rejected; declare new optional fields on the DTO.
-10. `json({ limit: '50mb' })` only on `/copilot/{*splat}`, `/posts`, the design save
-    routes (`/media/designs`, `/media/design-templates`, `/media/designer/{*splat}`), and
-    `/media/remove-background` + `/media/inpaint` + `/media/outpaint` + `/media/outpaint/page` +
-    `/media/magic-grab` + `/media/upscale` for inline image input (Express 5 wildcard syntax — a bare `*` throws under
-    path-to-regexp v8).
-11. `cookieParser()`, `compression()`.
-12. `helmet(...)` — applied **unless** `isDev()` or (`NOT_SECURED` + `NODE_ENV==='development'`).
-    Quirk (documented in code): `isDev()` is also true when `NODE_ENV` is unset, so an
-    unset-`NODE_ENV` deploy gets no helmet. `NOT_SECURED` in production does **not** strip helmet.
-13. Global filters, in registration order: `SubscriptionExceptionFilter` →
-    `PostValidationExceptionFilter` → `HttpExceptionFilter`
-    (`@postmill-ai/nestjs-libraries/services/exception.filter`). Additional `APP_FILTER`s from
-    `AppModule`: Sentry `FILTER`, `PROVIDER_NOT_CONFIGURED_FILTER`, `SHORT_LINK_PROVIDER_FILTER`,
-    `ProviderExceptionFilter` (maps kernel errors → HTTP; retired → 410).
-14. `loadSwagger(app)`.
-15. `checkConfiguration()` — `ConfigurationChecker` (`@postmill-ai/helpers/configuration/configuration.checker`)
-    runs **before** listen; fatal-missing secrets exit non-zero in production or under
-    `CONFIG_CHECK_STRICT` (`NOT_SECURED` bypasses the exit).
-16. `app.listen(port)` (`PORT` default 3000; `BACKEND_LISTEN_HOST` optional), then
-    `CollaborationGateway.initialize(server, jwtAuthFn)`.
+- `AI_PROVIDER_CATALOG` 31 entri read-only, `version=v1`, `lifecycle=active`
+  (`lib/ai-provider-catalog.ts:11-60`); `assertProviderWritable` menolak
+  `retired` (410) dan `deprecated` (400) untuk konfigurasi baru
+  (`lib/provider-lifecycle.ts:16-24`).
+- **AI-off:** kredensial AI BYOK per-org tersimpan terenkripsi `v2:` di
+  `aiOrgProviderConfigs`; tidak ada env AI-key fallback apa pun. Tanpa baris
+  aktif untuk org → AI mati.
+- `POST /ai/suggest`: executor tunggal 5 provider pilot
+  `{apertus, kimi, zai, nvidia, demonroute}` (`services/ai-suggest-service.ts:16-95`);
+  throttle 60/menit per org, caps dua lapis dengan buffer 30× dari ceiling
+  per-call, egress literal, timeout 30 s, `maxBytes` 256 KiB, pencatatan spend
+  (`ai-suggest-service.ts:90-95,122-128,250-351`). Single-process; scale-out
+  butuh hard gate baru.
+- `POST /ai/compliance`: tabel spec sendiri himpunan `{kimi, zai, nvidia,
+  demonroute}` (apertus absen), throttle 30/menit per org, caps dengan
+  null-ganda AI-off, `response_format: json_object`, spend untuk setiap 2xx
+  (`services/ai-compliance-service.ts:15-28,95,141-148,178,322-540`).
+  Mekanisme aktivasi B14 `COMPLIANCE_LIVE_PROVIDERS` **KOSONG** di produksi
+  → permukaan ini inert/AI-off sampai smoke live `response_format` dicatat PM.
+- `GET /media/studios/catalog`: 34 studio / 71 tab / 398 field descriptor dari
+  modul statis `lib/studio-descriptor-registry.ts:STUDIO_DESCRIPTOR_CATALOG`
+  (read-only; **bukan** eksekusi studio).
 
-### Per-request pipeline
+## Job, webhook & notifikasi
 
-```
-HTTP → RequestIdMiddleware ('*', AppModule.configure)
-     → ThrottlerBehindProxyGuard   (APP_GUARD #1; Redis-backed, per client IP)
-     → PoliciesGuard               (APP_GUARD #2; billing gate → HTTP 402)
-     → OrgRbacGuard                (APP_GUARD #3; @RequirePermission → HTTP 403)
-     → AuthMiddleware              (per-controller, via ApiModule — see below)
-     → CsrfMiddleware              (per-controller, same list)
-     → AiGuardMiddleware           (POST /copilot/chat, POST /copilot/agent)
-     → Controller → Service → Repository → Prisma
-```
+- `JobRunner` in-process `setInterval` (`services/job-runner.ts:265-275`),
+  interval default 15.000 ms dan batch 5 (`lib/job-config.ts:1-18`),
+  `JOBS_ENABLED`, ledger `inngestFunctionRuns` untuk idempotensi lokal
+  (`job-runner.ts:22,79-92`). Tidak ada Inngest/Redis/BullMQ.
+- `WebhookDispatchService` aktif lewat `safeFetch` S7:
+  `User-Agent: Penglaris-Webhooks/1.0`, tanda tangan HMAC
+  `X-Penglaris-Signature` (`services/webhook-dispatch-service.ts:23,86-105`),
+  pesan test ping `:169`, 3xx tidak diikuti dan bukan delivery, timeout +
+  `maxBytes` 1 MiB eksplisit, tanpa `allowLoopbackHttp`/`ipFamily` di produksi.
+- **Notifikasi — chokepoint tunggal** (menggantikan panduan lama yang telah
+  dihapus): feature code dilarang menulis tabel `notifications`/
+  `notification_reads` atau mengirim email/push sendiri; seluruh notifikasi
+  user-facing wajib melalui `NotificationService.notify`
+  (`services/notification-service.ts:34-50`, satu instance di
+  `app.ts:129-132`). 10 kategori lockstep di `lib/notifications.ts:4-10`:
+  `post_published`, `post_failed`, `channels`, `comments`, `budget`, `media`,
+  `announcements`, `streak`, `agent`, `analytics`. Preferensi per user
+  (`notificationPreferences`) memakai 3 kanal `email`, `push`, `inApp` dengan
+  `DEFAULT_MASTERS` dan `DEFAULT_CATEGORY_TOGGLES`
+  (`lib/notifications.ts:12-33`); `isChannelEnabled` = master ∩ kategori ∩
+  batas pemanggil (`lib/notifications.ts:38-55`). **Realisasi port saat ini
+  hanya record in-app** — email/push/comms eksternal sengaja tidak dikirim
+  agar tidak mengklaim pengiriman yang tidak terjadi
+  (`services/notification-service.ts:43-49`).
 
-CopilotKit is mounted through its **single-route** adapter — `POST /copilot/chat` and
-`POST /copilot/agent` carry a `{ method, params, body }` envelope (`info`, `agent/run`, …); no
-`GET …/info` or `/agent/:id/run` sub-routes exist. The two frontend providers set
-`useSingleEndpoint` so the client skips its multi-route auto-detect probe (which would 404).
-Both routes pass an explicit `agents` map and **no service adapter**: `/copilot/chat` runs a
-`BuiltInAgent` on the org's governed model (`AIModelProvider.governedLanguageModel('agent')`),
-`/copilot/agent` runs the Mastra agents. An agents-less runtime makes CopilotKit derive an agent
-from the adapter and throw when it can't (Sentry POSTMILL-APP-D).
+## Cache, media & telemetri
 
-Guard registration order in `apps/backend/src/app.module.ts` is exactly throttle → policies →
-RBAC. `User.isSuperAdmin` bypasses RBAC, **not** the billing gate. Throttler default:
-600 req/hour, override via `API_LIMIT`. The bucket is **per (controller, handler, org)** —
-the tracker is `req.org?.id`, falling back to the client IP only for unauthenticated routes —
-so it is not one shared budget across the API. Sensitive routes carry tighter per-minute
-`@Throttle` decorators, and endpoints the frontend polls every few seconds raise the hourly
-cap; storage is `ThrottlerStorageRedisService` on the shared `ioRedis`.
+- `CacheStore` (`get/set/delete` + `ttlSeconds`) dipakai bersama untuk OAuth
+  state, G2 connect, dan two-step Facebook; implementasi lokal
+  `InMemoryCacheStore` (`packages/domain/src/cache.ts:1-12`,
+  `memory-cache-store.ts:1-30`), satu instance di `app.ts:111,112`.
+- Media lokal: `getMediaStorageDir()` default `apps/api/data/media`,
+  `MAX_FILE_SIZE_MB` default 25, whitelist MIME tanpa SVG, `Bun.write` /
+  `Bun.file` / `unlink` (`lib/media-storage.ts:8-29,77-92`).
+- Rate limit publik in-memory berbasis hash token + IP
+  (`lib/public-rate-limit.ts:1-30`); `handleError` mencatat hanya
+  `requestId` + `error.name` tanpa body/secret/PII
+  (`middleware/error-handler.ts:45-46`).
 
-Authentication/CSRF are **middleware applied per controller list**, not global guards:
-`apps/backend/src/api/api.module.ts` defines `authenticatedController = [ … ]` and
-`ApiModule.configure` applies `AuthMiddleware` + `CsrfMiddleware` to exactly that list
-(~50 controllers). A new authenticated controller must be added to that array or it serves
-without auth/CSRF. CSRF is enforced on cookie-authenticated mutating routes; header/API-key
-clients are unaffected. The public API (`/public/v1/*`, `PublicApiModule`) authenticates by
-API key instead.
+## Status Cloudflare & pekerjaan port terpisah
 
-## 4. Layering rules
+`apps/web/wrangler.toml` (`pages_build_output_dir = "./dist"`) terbukti jalan
+di `wrangler pages dev` lokal HTTP 200. `apps/api/wrangler.toml` berisi
+binding placeholder D1 (`DB`), KV (`CACHE`), R2 (`MEDIA`), Queue (`JOB_QUEUE`)
+— **belum ada provisioning dan tidak ada deploy**.
 
-```
-Controller → Service → Repository → Prisma
-Controller → Manager → Service → Repository   (when a manager is involved)
-```
+Runtime `workerd` untuk API **ditunda eksplisit**. Penghalang dari kode aktual:
 
-- Only repositories (`*.repository.ts` under
-  `libraries/nestjs-libraries/src/database/prisma/<domain>/`) touch Prisma.
-  Controllers/services never call Prisma directly.
-- Logic lives in `libraries/nestjs-libraries`, not `apps/backend` — the backend app is
-  controllers, middleware, guards, and module wiring only.
-- A service crosses domains through another domain's **service**, not its repository.
-- Sanctioned exception 1: seeders/migration steps under `database/seeds/**`
-  (`BackfillService`, `RbacSeeder`) use `PrismaService` + `$transaction` directly.
-- Sanctioned exception 2: cross-domain **leaf-reads** where routing up through the owning
-  service would create a Nest DI cycle. Each carries a
-  `// layering: sanctioned leaf-read` comment (grep that string for the live list, e.g.
-  `apps/backend/src/services/auth/permissions/permissions.service.ts:51`). Keep them;
-  do not "fix" them into service calls.
+1. `bun:sqlite` through `@penglaris/db` (`packages/db/src/client.ts:1-2`).
+2. Entry IIFE `Bun.serve` di `apps/api/src/index.ts:69-75`.
+3. Pinning DNS bergantung pada undici npm + `node:dns/promises`
+   (`lib/undici-transport.ts`, `lib/safe-fetch.ts:163-190`) karena bare import
+   `undici` jatuh ke shim Bun.
+4. `Bun.write`/`Bun.file` pada `lib/media-storage.ts:77-92`.
+5. `setInterval` JobRunner in-process (`services/job-runner.ts:265-275`).
 
-Full rules and examples: `agents/backend.md`.
-
-## 5. Provider kernel
-
-All external-service domains resolve through a single `ProviderKernel`
-(`libraries/providers/kernel/src/kernel.ts`). One workspace package per provider
-(`libraries/providers/<id>`), each version an internal module (`src/v1`, `src/v2`, …).
-
-- **Identity triple:** `domain/providerId@version` (e.g. `ai/openai@v1`).
-  Eleven domains: `ai`, `media`, `storage`, `shortlink`, `social`, `vpn`, `contentpack`,
-  `email`, `auth`, `comms`, `payments` (`ProviderDomain` in `kernel/src/identity.ts`).
-- **Version lifecycle** (`kernel/src/manifest.ts`, `ProviderVersionStatus`):
-  `preview → active → deprecated → retired`. `resolveForWrite` rejects newly pinning a
-  `deprecated` version (`allowDeprecated` permits in-place updates of rows already pinned),
-  rejects `preview` unless `allowPreview`, and `retired` is terminal — reads and writes throw
-  `ProviderVersionRetiredError`, mapped to **HTTP 410 Gone** by
-  `apps/backend/src/api/filters/provider-exception.filter.ts` (body carries
-  `{ providerId, version, latestActive }`). Prerelease semver versions must be `preview`.
-- **Sole resolution path:** `ProviderResolutionService`
-  (`libraries/nestjs-libraries/src/providers/provider-resolution.service.ts`). The legacy
-  in-memory registries and the `PROVIDER_KERNEL=legacy` kill switch were removed — do not
-  reference them as live.
-- **Boot flow:** `apps/backend/src/providers.generated.ts` (hand-maintained despite the name;
-  the one-shot scaffold was removed — keep imports/spreads alphabetical) exports
-  `providerModules` → `ProvidersBootstrap` (`apps/backend/src/providers.bootstrap.ts`,
-  `onModuleInit`) registers each module into the kernel via
-  `this._kernel.register(mod)`. `ProviderManifestError` (malformed manifest, duplicate
-  registration) is **fatal to boot**; other registration failures are logged and skipped.
-  Domain gating via `FeatureFlagsService`: `ai`/`media`/`shortlink`/`email` honor
-  `DEV_DISABLE_AI` / `DEV_DISABLE_MEDIA` / `DEV_DISABLE_SHORTLINKS` / `DEV_DISABLE_EMAIL`;
-  the `empty` email provider registers regardless (always-on fallback); `social`, `storage`,
-  `vpn`, `contentpack`, `auth` always register.
-- **Config storage per domain** (all models in
-  `libraries/nestjs-libraries/src/database/prisma/schema.prisma`, secrets AES-GCM encrypted):
-  - Per-org rows: `AIOrgProviderConfig`, `MediaProviderConfig`, `StorageProviderConfig`,
-    `OrgShortLinkConfig`, `OrgVpnConfig`, `ContentPackConfig`, plus channel credentials in
-    `OrgProviderConfiguration`.
-  - Email: env-selected — `EMAIL_PROVIDER` (accepts a bare id or qualified `id@version`,
-    e.g. `mailgun@v2`) in `libraries/nestjs-libraries/src/emails/email-adapter.registry.ts`;
-    unset → `empty` adapter (no-op).
-  - Auth: platform-managed `AuthProviderConfig`, read-only in this repo (see §8).
-- Every config/ledger row carries a non-null `version` column and keeps it until an explicit
-  upgrade — a new `v2` adapter cannot silently change existing behavior.
-- Catalog/health APIs: `GET /providers/catalog?domain=` (authenticated; unknown domain → 400),
-  `GET /admin/providers/health?domain=` (super-admin).
-
-Overview + 11 domain docs: `agents/providers/overview.md`, `agents/providers/<domain>.md`.
-
-## 6. Key data flows
-
-### (a) Post publish
-
-```
-schedule (PostsController → PostsService → PostsRepository)
-  → Inngest function post-publish-${taskQueue}     (apps/backend/src/inngest/functions/post-publish.ts;
-                                                    one function per provider taskQueue,
-                                                    provider-scoped concurrency limit)
-  → PostActivity                                   (libraries/nestjs-libraries/src/inngest/activities/post.activity.ts;
-                                                    step.run per durable step, claimForPublish atomic claim)
-  → IntegrationManager.getSocialIntegration + requireClientInformation
-                                                 (libraries/nestjs-libraries/src/integrations/integration.manager.ts)
-  → credential resolution, in order:
-      1. per-org OrgProviderConfiguration (named sets; org's own app always wins)
-      2. platform OAuth app from deployment env (channel-env-credentials.ts) —
-         CHANNELS ONLY, live per-request, presence-based, never persisted to a tenant row
-  → provider adapter .post()                       (social provider from the kernel-resolved module)
-  → status update (changeState) + analytics/webhook fan-out
-```
-
-Optional per-channel VPN egress: `OrgProviderConfiguration.vpnSelection` (JSON
-`{ enabled, identifier, regionId, vpnVersion }`) routes outbound posting through a VPN
-region's proxy — SOCKS5 or HTTP-CONNECT only
-(`libraries/nestjs-libraries/src/vpn/vpn-dispatcher.factory.ts`). Deleting a VPN config
-nulls orphaned `vpnSelection` rows (`org-vpn-config.service.ts`).
-
-### (b) Analytics
-
-```
-Inngest cron analytics-collection (TZ=UTC 0 2 * * *; apps/backend/src/inngest/functions/analytics-collection.ts)
-  → fan-out event analytics/sync-org (concurrency 5) → analytics-sync-integration (10)
-  → AnalyticsActivity                              (libraries/nestjs-libraries/src/inngest/activities/analytics.activity.ts;
-                                                    daily snapshots, webhook analytics.snapshot_complete)
-  → rollup/retention                               (RetentionActivity; ANALYTICS_POST_RETENTION_DAYS default 90)
-  → read API: /public/v1/analytics/*            (apps/backend/src/public-api/routes/v1/public.analytics.v1.controller.ts;
-                                                    AnalyticsService + Overview/Detail/Insights/Export/Share services)
-```
-
-### (c) Media jobs
-
-```
-studio UI → MediaStudioController (/media/studio; apps/backend/src/api/routes/media-studio.controller.ts)
-  → MediaStudioService            (libraries/nestjs-libraries/src/media/studio/media-studio.service.ts;
-                                   provider-agnostic: descriptor + adapter hold all per-provider differences)
-  → AIMediaJob ledger row (schema.prisma) + dispatch to adapter via ProviderResolutionService.resolveMedia
-  → provider adapter (async job, webhook/poll completion)
-  → StorageService (resolved storage provider) → media library
-```
-
-Storage routing has two levels. `STORAGE_PROVIDER=local|s3` selects the operator-managed base for root/unmounted files and generated media; platform S3 objects are tenant/date partitioned and legacy `/uploads` URLs redirect to the same bucket key. A folder's explicit BYO `storageProviderId` takes precedence and keeps its own credentials and key layout. Platform base writes retain the hosted quota in either mode.
-
-Owner-only organization export writes a separate `postmill.org-export.v1.1` ZIP and imports both v1 and v1.1: NDJSON domain payloads plus SHA-256-addressed assets streamed through each file's owning adapter and custom brand fonts through base storage. Provider credentials move to an AES-256-GCM secret bundle whose random archive key is wrapped by the owner's scrypt-derived passphrase key; the manifest is HMAC-authenticated and carries each domain's exact NDJSON SHA-256. Missing source objects are marked explicitly without aborting the export. Jobs persist only sanitized progress and a deployment-encrypted temporary key. Archives remain in a private mode-0600 spool (default `${TMPDIR}/postmill-org-archives`) with hourly TTL cleanup and are downloaded through five-minute one-time tokens. The non-ZIP64 writer caps archives at 4 GiB minus 1 MiB, 65,000 entries and 64 MiB per NDJSON domain. Setup import accepts these formats only into an empty, incomplete organization; signup's default LOCAL storage row is reused. HTTP reads only the central-directory manifest, while Inngest performs full validation and import. A transient validation failure clears the temporary key but preserves the spool and returns to `uploading`, allowing a fresh validation event without another upload; invalid archives fail permanently. Asset bytes stream to destination base storage; IDs, role permissions, file references, brand-font paths and encrypted secrets are remapped with batched inserts in one transaction that also completes the job. Missing font entries are removed. Active members receive standard invites, disabled memberships are skipped, and historical authorship falls back to the importing owner. Imported channels, providers and automation are disabled, and video thumbnails regenerate locally. The existing GDPR metadata export is unchanged and is not restorable.
-
-### (d) Notifications
-
-```
-feature code → NotificationService                (libraries/nestjs-libraries/src/database/prisma/notifications/notification.service.ts;
-                                                   SINGLE chokepoint — never call EmailService from feature code)
-  → per-user category/channel prefs (10 hardcoded categories)
-  → email: EmailService → Inngest event email/send (libraries/nestjs-libraries/src/services/email.service.ts;
-                                                    skipped when Inngest disabled)
-  → in-app + push: PushNotificationService
-```
-
-## 7. Background jobs
-
-Inngest is the **only** orchestrator — there is no poll loop and no `continueAsNew`.
-
-- Client: `libraries/nestjs-libraries/src/inngest/inngest.client.ts` — exports `inngest`
-  and `isInngestEnabled()` (gated by `USE_INNGEST=true|1`).
-- Module: `inngest.module.ts` registers 12 activity classes (`PostActivity`,
-  `AnalyticsActivity`, `CommentsActivity`, `EmailActivity`, `IntegrationsActivity`,
-  `AutopostActivity`, `MediaJobsActivity`, `DigestActivity`, `CampaignActivity`,
-  `RetentionActivity`, `AgentDigestActivity`, `InngestRunService`) — the **activities
-  pattern**: functions in `apps/backend/src/inngest/functions/` contain only `step.run`
-  orchestration; all side effects live in injected activity classes so steps stay durable
-  and retriable.
-- `InngestService` builds the function list in its constructor (before `InngestController`
-  reads it) via `createFunctions(...)` from `apps/backend/src/inngest/functions/index.ts`.
-- Serving: `InngestController` (`apps/backend/src/api/controllers/inngest.controller.ts`,
-  `@Controller('/api/inngest')`, `@All()`) delegates to `inngest/express` via
-  `apps/backend/src/inngest/serve.ts` — the backend hosts its own Inngest endpoint.
-- Idempotency ids must be event-unique (e.g. `` `post_${post.id}_recovery_${uuidv4()}` ``);
-  a constant id black-holes reschedules.
-
-Function table and per-function detail: `agents/jobs.md`.
-
-## 8. Identity, RBAC & sessions
-
-- **Identity/profile split** (schema.prisma): `User` (line ~106) holds identity/auth columns
-  (email, password, providerName, providerId, isSuperAdmin, activated, …); `UserProfile`
-  (1:1) holds profile fields (name, bio, pictureId, timezone, notification prefs).
-- **RBAC:** `AppRole` (org-scoped; `organizationId` NULL = system template; `key` =
-  owner/admin/editor/member/viewer; `isSystem` = seeded, non-deletable) joined to
-  `Permission` through `AppRolePermission`. Gating: `@RequirePermission(resource, action)`
-  + `OrgRbacGuard` (403); the billing gate is separate (`@CheckPolicies` + `PoliciesGuard`, 402).
-- **Permission catalog:** seeded by
-  `libraries/nestjs-libraries/src/database/seeds/rbac-seeder.ts` — **18 resources × 5
-  actions = 90 permissions**. Resources (exact): `posts`, `media`, `channels`, `analytics`,
-  `comments`, `webhooks`, `autopost`, `settings`, `organization`, `members`, `brands`,
-  `ai-config`, `media-config`, `storage-config`, `shortlink-config`, `billing`,
-  `notifications`, `oauth_apps`. Actions: `create`, `read`, `update`, `delete`, `manage`.
-  Owner gets `*:manage`; admin gets everything except `billing:manage` and
-  `organization:manage` (the wildcard would imply org deletion); viewer is `*:read`.
-- **Sessions & refresh tokens:** the `Session` model backs refresh-token rotation
-  (implemented in `apps/backend/src/services/auth/auth.service.ts` +
-  `usersService.rotateSessionToken`): login creates a session (stores `sha256(token)` as
-  `tokenHash`, never the raw token); refresh rotates `tokenHash`; presenting a rotated-out
-  hash revokes the live session (reuse detection); logout sets `revokedAt`.
-  Access token: JWT HS256, verification pins `algorithms: ['HS256']`
-  (`libraries/helpers/src/auth/auth.service.ts`), new tokens carry `exp` with sliding
-  renewal and session-auth verify sites require `exp` (exp-less session tokens are
-  rejected). `/user/sessions` lists active devices.
-- **Platform auth providers:** `AuthProviderConfig` stores platform-wide login-provider
-  configs (encrypted at rest), managed by a **separate administration app** (distinct repo).
-  This repo only reads them: `AuthProviderManager`
-  (`apps/backend/src/services/auth/providers/auth-provider.manager.ts`) is DB-first with an
-  env-bootstrap fallback (env counts only when the provider's complete credential set is
-  present: `POSTMILL_GENERIC_OAUTH=true` + `POSTMILL_OAUTH_CLIENT_ID/SECRET/AUTH_URL/TOKEN_URL`
-  for OIDC via `Provider.GENERIC`). `LOCAL` auth is always available unless
-  `DISABLE_REGISTRATION=true`.
-
-## 9. Cross-cutting concerns
-
-| Concern | Rule | Enforcement (file) |
-|---|---|---|
-| Encryption | Single deployment-wide AES-GCM key, `v2:` prefix. Per-org reads via `EncryptionService`; global reads via `AuthService.fixedEncryption` (same key, two routes). `ENCRYPTION_KEY` optional, falls back to deriving from `JWT_SECRET`. Never store secrets plaintext. | `libraries/nestjs-libraries/src/encryption/encryption.service.ts`; `libraries/helpers/src/auth/auth.service.ts` |
-| SSRF | All user-influenced outbound HTTP via `safeFetch`: `isSafePublicHttpsUrl` + `ssrfSafeDispatcher` + manual per-hop redirect re-validation. `SSRF_ALLOWED_PRIVATE_CIDRS` is the self-hosted opt-in. | `libraries/nestjs-libraries/src/dtos/webhooks/safe.fetch.ts` |
-| CSRF | Required on cookie-authenticated mutating routes; header/API-key clients unaffected. Applied to the `authenticatedController` list only. | `apps/backend/src/services/auth/csrf.middleware.ts`; `api.module.ts` |
-| Throttling | On by default; 600/hour (`API_LIMIT` override) **per (controller, handler, org)** — per client IP (resolved behind proxy) only for unauthenticated routes. Tighter per-route `@Throttle` on sensitive routes, raised caps on polled job-status routes. Redis-backed. | `libraries/nestjs-libraries/src/throttler/throttler.provider.ts`; `apps/backend/src/app.module.ts` |
-| Validation | Global pipe `whitelist` + `forbidNonWhitelisted` — unknown fields rejected. | `apps/backend/src/main.ts` |
-| Feature flags | `DEV_DISABLE_AI`, `DEV_DISABLE_MCP`, `DEV_DISABLE_MEDIA`, `DEV_DISABLE_SHORTLINKS`, `DEV_DISABLE_EMAIL`, `DEV_DISABLE_VIDEO`, `DEV_DISABLE_AGENT`, `DEV_DISABLE_SENTRY`, `DEV_DISABLE_OPENTELEMETRY`, `DEV_DISABLE_CRON` — all default enabled. | `libraries/nestjs-libraries/src/feature-flags/feature-flags.service.ts` |
-| Dev toggle | `NOT_SECURED` bypasses HSTS/helmet (dev only), CSRF, the CopilotKit policy gate, and config fail-fast. Dev/local only. | `apps/backend/src/main.ts` |
-| Sentry | No secrets/PII in Sentry, error storage, or logs; scrubber is the backstop, capture disabled at source. | `libraries/nestjs-libraries/src/sentry/initialize.sentry.ts` |
-| Redis | Never run blocking commands (BRPOP/BLPOP/BRPOPLPUSH) on the shared `ioRedis` client — they stall the per-request throttler. Use `ioRedis.duplicate()`. | `libraries/nestjs-libraries/src/redis/redis.service.ts` |
-| i18n | `useT()` hook (client) / `getT()` (server) over react-i18next; fallback `en`. | `libraries/react-shared-libraries/src/translation/get.transation.service.client.ts` (sic — filename has the `transation` typo), `i18n.config.ts` |
-| RTL | Tailwind `rtl:` variants; keep directional spacing logical-property-safe in new components. | `apps/frontend/tailwind.config.cjs` |
-| BigInt | `BigInt.prototype.toJSON = Number` installed at boot — don't reintroduce raw BigInt into responses expecting strings. | `apps/backend/src/main.ts` |
-
-## 10. Stability commitments
-
-- **Schema changes are additive-only** without an expand-contract plan: new columns nullable
-  or defaulted; renames/drops need a backfill + a later contract migration and must pass the
-  destructive guard (`ALLOW_DESTRUCTIVE_SCHEMA=true`). Committed Prisma migrations applied via
-  `prisma migrate deploy`; CI runs a drift gate (schema edit without a matching migration fails).
-- **No env AI-key fallback, ever.** No active AI provider for an org ⇒ AI is off for that org
-  across all four surfaces (utility, generator, agent, copilot). Never reintroduce an
-  `OPENAI_API_KEY`-style env fallback. AI keys live in `AIOrgProviderConfig`, encrypted.
-- **The kernel is the sole provider resolution path.** Do not add parallel registries,
-  side-channel factories, or a `PROVIDER_KERNEL` mode switch.
-- **Inngest idempotency ids are event-unique** (see §7) — this is a correctness invariant,
-  not a style rule.
-
-## 11. Pointers (agents/*.md)
-
-| Doc | Read this when |
-|---|---|
-| `agents/README.md` | You need the full index of agent docs. |
-| `agents/backend.md` | Adding/changing controllers, services, layering, middleware, guards. |
-| `agents/frontend.md` | Working in `apps/frontend` — App Router, SWR hooks, routing. |
-| `agents/ui-standards.md` | Building UI — canonical primitives (Button/Input/modals), Tailwind tokens. |
-| `agents/libraries.md` | Navigating `libraries/*` in depth. |
-| `agents/database.md` | Schema edits, migrations, seeders, repositories. |
-| `agents/testing.md` | Running/writing Vitest suites, conformance specs, fixtures. |
-| `agents/security.md` | Touching auth, encryption, SSRF, CSRF, throttling. |
-| `agents/jobs.md` | Adding/modifying Inngest functions; the function table. |
-| `agents/notifications.md` | Sending user-facing email/in-app/push; categories and prefs. |
-| `agents/campaigns.md` | Campaign Hub features. |
-| `agents/billing.md` | Plans, metering, the 402 policy gate. |
-| `agents/video-rendering.md` | Video compute queue and workers. |
-| `agents/providers/overview.md` | Anything touching the provider kernel or resolution. |
-| `agents/providers/{ai,auth,contentpack,email,media,shortlink,social,storage,vpn}.md` | Working on a provider in that domain. |
+Port yang dibutuhkan pada fase terpisah: driver D1 untuk `LocalDbClient`,
+adapter KV implementasi `CacheStore`, `safeFetch` berbasis `fetch` Workers
+dengan pinning yang setara, penyimpanan media R2, serta Queues/cron untuk
+job dan webhook. **Tidak ada deploy atau kredensial Cloudflare yang dipakai.**
