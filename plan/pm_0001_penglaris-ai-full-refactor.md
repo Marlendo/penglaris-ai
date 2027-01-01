@@ -174,3 +174,5 @@ Gate per area: build Vite hijau, screenshot desktop+mobile, 4 state (loading/emp
 - Phase 4l berjalan (BE): API keys (hash-only, tampil sekali) + announcements read.
 - Phase 5 area sets & tags (selesai): `/settings/content/sets` dengan sets CRUD (PUT berisi id, dialog nama) + tags preset warna aman; commit d5636b21 terverifikasi PM (test 119 pass, smoke integrasi FE↔BE oleh FE lulus).
 - Phase 5 settings AI berjalan (FE): halaman `/settings/ai` mengikuti kontrak 4k (katalog 31, config metadata-only, status, spend read).
+- Phase 4l (selesai): API keys (format legacy `pm_live_`, hash SHA-256 + prefix, plaintext sekali tampil, revoke soft, rotate; scoped user+org; `verifyApiKey` internal tanpa middleware publik; tanpa kolom scopes — tidak dikarang) + announcements (list auth, create/delete superadmin 403, whitelist) + audit log read scoped org; commit 2100312a terverifikasi PM (test 72 pass).
+- Phase 4m berjalan (BE): design CRUD scoped org + versions sejauh schema mendukung (tanpa render engine).
