@@ -196,8 +196,97 @@ export const REDDIT_OAUTH_SPEC: HostPinnedOAuthProviderSpec = {
   errorText: 'Autentikasi Reddit tidak berhasil. Silakan coba lagi.',
 };
 
+/** Host-literal & segment validation untuk Slack (G1b satu-langkah, 4aq). */
+export const SLACK_AUTHORIZE_URL = 'https://slack.com/oauth/v2/authorize';
+export const SLACK_TOKEN_URL = 'https://slack.com/api/oauth.v2.access';
+// auth.test (Bearer, tanpa query dinamis) mengembalikan team_id = legacy team.id.
+export const SLACK_USER_INFO_URL = 'https://slack.com/api/auth.test';
+export const SLACK_CONVERSATIONS_JOIN_URL = 'https://slack.com/api/conversations.join';
+export const SLACK_POST_MESSAGE_URL = 'https://slack.com/api/chat.postMessage';
+export const SLACK_GET_PERMALINK_URL_PREFIX =
+  'https://slack.com/api/chat.getPermalink?channel=';
+export const SLACK_SCOPES =
+  'channels:read,chat:write,users:read,groups:read,channels:join,chat:write.customize';
+export const SLACK_STATE_TTL_SECONDS = 3600;
+export const SLACK_STATE_KEY_PREFIX = 'oauth:state:slack:';
+export const SLACK_CALLBACK_PATH = '/integrations/social/slack';
+export const SLACK_TEAM_ID_PATTERN = /^T[A-Z0-9]{8,31}$/;
+export const SLACK_CHANNEL_PATTERN = /^[CGD][A-Z0-9]{8,31}$/;
+export const SLACK_TS_PATTERN = /^\d{10,20}\.\d{1,12}$/;
+export const SLACK_PERMALINK_URL_PATTERN =
+  /^https:\/\/slack\.com\/api\/chat\.getPermalink\?channel=([CGD][A-Z0-9]{8,31})&message_ts=(\d{10,20}\.\d{1,12})$/;
+export const SLACK_AUTH_RESPONSE_MAX_BYTES = SHARED_AUTH_RESPONSE_MAX_BYTES;
+export const SLACK_PUBLISH_RESPONSE_MAX_BYTES = SHARED_PUBLISH_RESPONSE_MAX_BYTES;
+export const SLACK_MAX_MESSAGE_CHARS = 400_000;
+
+export function assertSlackTeamId(id: unknown): string {
+  const text = typeof id === 'number' && Number.isFinite(id) ? String(id) : id;
+  if (typeof text !== 'string' || !SLACK_TEAM_ID_PATTERN.test(text)) {
+    throw new AppError(409, 'CONFLICT', 'Identitas workspace Slack tidak valid.');
+  }
+  return text;
+}
+
+/** URL permalink HANYA dari `channel` + `ts` tervalidasi pada respons chat.postMessage. */
+export function buildSlackPermalinkUrl(channel: string, ts: string): string {
+  if (!SLACK_CHANNEL_PATTERN.test(channel) || !SLACK_TS_PATTERN.test(ts)) {
+    throw new Error('invalid slack permalink inputs');
+  }
+  return `https://slack.com/api/chat.getPermalink?channel=${channel}&message_ts=${ts}`;
+}
+
+/** `releaseURL` wajib https host Slack dari data respons chat.getPermalink, bukan root template. */
+export function assertSlackPermalinkUrl(url: unknown): string {
+  if (typeof url !== 'string') throw new Error('invalid slack permalink');
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error('invalid slack permalink');
+  }
+  if (
+    parsed.protocol !== 'https:' ||
+    !/^(?:[a-z0-9-]+\.)?slack\.com$/.test(parsed.hostname) ||
+    parsed.username ||
+    parsed.password
+  ) {
+    throw new Error('invalid slack permalink');
+  }
+  return parsed.toString();
+}
+
+export const SLACK_OAUTH_SPEC: HostPinnedOAuthProviderSpec = {
+  identifier: 'slack',
+  displayName: 'Slack',
+  authorizeUrl: SLACK_AUTHORIZE_URL,
+  tokenUrl: SLACK_TOKEN_URL,
+  userInfoUrl: SLACK_USER_INFO_URL,
+  callbackPath: SLACK_CALLBACK_PATH,
+  scopes: SLACK_SCOPES.split(','),
+  scopeSeparator: ',',
+  stateTtlSeconds: SLACK_STATE_TTL_SECONDS,
+  stateKeyPrefix: SLACK_STATE_KEY_PREFIX,
+  authResponseMaxBytes: SLACK_AUTH_RESPONSE_MAX_BYTES,
+  publishResponseMaxBytes: SLACK_PUBLISH_RESPONSE_MAX_BYTES,
+  // Legacy `social.adapter.ts:166-175`: client_id/client_secret di form body; PKCE palsu :152 tidak diport.
+  tokenAuth: 'body',
+  tokenContentType: 'form',
+  pkce: false,
+  parseUserInfo(info) {
+    const auth = info as any;
+    return {
+      internalId: auth?.team_id,
+      name: typeof auth?.team === 'string' && auth.team.trim() ? auth.team.slice(0, 128) : undefined,
+      profile: typeof auth?.user === 'string' ? auth.user.slice(0, 128) : undefined,
+    };
+  },
+  assertInternalId: assertSlackTeamId,
+  errorText: 'Autentikasi Slack tidak berhasil. Silakan coba lagi.',
+};
+
 export const HOST_PINNED_PROVIDERS: Readonly<Record<string, HostPinnedOAuthProviderSpec>> = {
   tumblr: TUMBLR_OAUTH_SPEC,
   kick: KICK_OAUTH_SPEC,
   reddit: REDDIT_OAUTH_SPEC,
+  slack: SLACK_OAUTH_SPEC,
 };
