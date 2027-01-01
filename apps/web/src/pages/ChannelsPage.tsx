@@ -440,6 +440,15 @@ export function ChannelsPage() {
             channels={integrationsQuery.channels}
             onFocusConfigForm={focusConfigForm}
           />
+          <OAuth2ConnectCard
+            providerId="reddit"
+            configStatus={configQuery.status}
+            configError={configQuery.error?.message || null}
+            onConfigRetry={configQuery.retry}
+            metadata={configQuery.metadata}
+            channels={integrationsQuery.channels}
+            onFocusConfigForm={focusConfigForm}
+          />
           {integrationsQuery.status === 'loading' && <PageSkeleton />}
           {integrationsQuery.status === 'error' && (
             <section role="alert" className="rounded-xl border border-line bg-panel p-6 shadow-panel sm:p-8">

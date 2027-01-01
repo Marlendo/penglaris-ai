@@ -139,6 +139,7 @@ export const routeObjects: RouteObject[] = [
       // Callback OAuth2 host-tetap (route-map legacy /integrations/social/:provider, path persis).
       { path: 'integrations/social/tumblr', element: <TumblrCallbackPage /> },
       { path: 'integrations/social/kick', element: <OAuth2CallbackPage providerId="kick" /> },
+      { path: 'integrations/social/reddit', element: <OAuth2CallbackPage providerId="reddit" /> },
       { path: 'organizations', element: <OrganizationsPage /> },
 
       // Alias legacy yang terbukti ekuivalen (tanpa fetch/mutasi, replace).

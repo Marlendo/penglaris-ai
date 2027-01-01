@@ -2,8 +2,8 @@ import { ApiError, apiRequest } from './client';
 import type { ChannelConfigMetadata } from './channel-configs';
 import type { IntegrationDisplay } from './integrations';
 
-/** Hanya dua provider host-tetap yang terdaftar di BE 4al (tanpa handler provider lain). */
-export const OAUTH2_PROVIDER_IDS = ['tumblr', 'kick'] as const;
+/** Hanya provider host-tetap yang terdaftar di BE (tanpa handler provider lain). */
+export const OAUTH2_PROVIDER_IDS = ['tumblr', 'kick', 'reddit'] as const;
 export type OAuth2ProviderId = (typeof OAUTH2_PROVIDER_IDS)[number];
 
 export interface OAuth2ConnectSpec {
@@ -62,6 +62,27 @@ export const OAUTH2_CONNECT_SPECS: Readonly<Record<OAuth2ProviderId, OAuth2Conne
       'Konfigurasi Kick aktif belum tersedia. Buat konfigurasi channel Kick dengan kredensial organisasi terlebih dahulu.',
     // Kick publisher menolak lampiran media di BE; jangan menjanjikan kirim media.
     capabilityNote: 'Kick hanya mendukung pesan teks; pengiriman media tidak tersedia.',
+  },
+  reddit: {
+    identifier: 'reddit',
+    displayName: 'Reddit',
+    callbackPath: '/integrations/social/reddit',
+    authorizePath: '/integrations/social/reddit/authorize',
+    callbackApiPath: '/integrations/social/reddit/callback',
+    channelsPath: '/settings/channels',
+    authorize402Copy: 'Langganan aktif diperlukan untuk menghubungkan Reddit.',
+    authorize403Copy: 'Anda tidak memiliki izin untuk menambahkan channel Reddit organisasi ini.',
+    authorize409Copy:
+      'Konfigurasi Reddit belum lengkap atau alamat pengalihannya belum cocok. Periksa konfigurasi channel organisasi lalu coba lagi.',
+    callback400Copy:
+      'Penghubungan Reddit kedaluwarsa atau sudah dipakai. Mulai lagi dari halaman channel.',
+    callback403Copy:
+      'Tautan penghubungan Reddit tidak cocok dengan sesi ini. Mulai lagi dari halaman channel.',
+    configMissingCopy:
+      'Konfigurasi Reddit aktif belum tersedia. Buat konfigurasi channel Reddit dengan kredensial organisasi terlebih dahulu.',
+    // Reddit publisher menerima self-post teks saja dengan judul & subreddit; media/link ditolak.
+    capabilityNote:
+      'Reddit mendukung posting teks (self-post) yang memerlukan judul dan subreddit pada postingan; media belum tersedia.',
   },
 };
 
