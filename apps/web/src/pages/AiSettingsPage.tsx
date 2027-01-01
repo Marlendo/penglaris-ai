@@ -8,6 +8,7 @@ import {
   type AiProviderCatalogItem,
 } from '../api/ai-settings';
 import { aiSettingsApi } from '../api/ai-settings';
+import { AiSettingsTabs } from '../components/ai/AiSettingsTabs';
 import { Badge } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { Button } from '../components/ui/form/button';
@@ -507,6 +508,7 @@ export function AiSettingsPage() {
         </p>
       </header>
 
+      <AiSettingsTabs />
       <StatusSection catalog={catalog} />
       <section aria-labelledby="ai-katalog-wrap" className="space-y-4">
         {catalogQuery.status === 'loading' && <PageSkeleton />}

@@ -1,4 +1,4 @@
-import { Navigate, type RouteObject } from 'react-router';
+import { Navigate, useParams, type RouteObject } from 'react-router';
 import { AppShell } from '../components/AppShell';
 import { ProtectedLayout } from '../components/ProtectedLayout';
 import { NotFoundState, RouteErrorState } from '../components/States';
@@ -24,6 +24,10 @@ import { DevelopersHubPage } from '../pages/DevelopersHubPage';
 import { DesignerDetailPage } from '../pages/DesignerDetailPage';
 import { DesignerListPage } from '../pages/DesignerListPage';
 import { AiSettingsPage } from '../pages/AiSettingsPage';
+import { BrandsPage } from '../pages/BrandsPage';
+import { BrandDetailPage } from '../pages/BrandDetailPage';
+import { PromptTemplatesPage } from '../pages/PromptTemplatesPage';
+import { PromptLibraryPage } from '../pages/PromptLibraryPage';
 import { ShortlinksSettingsPage } from '../pages/ShortlinksSettingsPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { NotificationPreferencesPage } from '../pages/NotificationPreferencesPage';
@@ -38,6 +42,12 @@ import {
   ForgotReturnPage,
   LoginRequiredPage,
 } from '../pages/auth/AuthAuxiliaryPages';
+
+/** Alias detail dari /settings/ai/brands/:id ke satu implementasi /brands/:id. */
+export function BrandSettingsAlias() {
+  const { id } = useParams();
+  return <Navigate to={`/brands/${encodeURIComponent(id ?? '')}`} replace />;
+}
 
 /** Konfigurasi route murni (tanpa createBrowserRouter) agar dapat diuji di luar DOM. */
 export const routeObjects: RouteObject[] = [
@@ -85,6 +95,10 @@ export const routeObjects: RouteObject[] = [
       { path: 'settings/content/sets', element: <SetsContentPage /> },
       { path: 'settings/ai', element: <AiSettingsPage /> },
       { path: 'settings/ai/llm-providers', element: <AiSettingsPage /> },
+      { path: 'settings/ai/prompt-templates', element: <PromptTemplatesPage /> },
+      { path: 'settings/ai/prompt-library', element: <PromptLibraryPage /> },
+      { path: 'brands', element: <BrandsPage /> },
+      { path: 'brands/:id', element: <BrandDetailPage /> },
       { path: 'settings/shortlinks', element: <ShortlinksSettingsPage /> },
       { path: 'settings/autopost', element: <AutopostSettingsPage /> },
       { path: 'settings/webhooks', element: <WebhooksSettingsPage /> },
@@ -101,6 +115,8 @@ export const routeObjects: RouteObject[] = [
       { path: 'user/me', element: <Navigate to="/settings" replace /> },
       { path: 'user/me/profile', element: <Navigate to="/settings" replace /> },
       { path: 'user/me/notifications', element: <Navigate to="/notifications/preferences" replace /> },
+      { path: 'settings/ai/brands', element: <Navigate to="/brands" replace /> },
+      { path: 'settings/ai/brands/:id', element: <BrandSettingsAlias /> },
     ],
   },
 ];

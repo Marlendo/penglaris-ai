@@ -1,5 +1,6 @@
 import { isValidElement } from 'react';
 import { describe, expect, test } from 'bun:test';
+import { Navigate } from 'react-router';
 import { APP_NAV_ITEMS } from './navigation';
 import { ROUTE_MAP } from './route-map';
 import { routeObjects } from './routes';
@@ -29,16 +30,19 @@ describe('route pengaturan AI terdaftar tanpa route palsu', () => {
     ).toBe(true);
   });
 
-  test('tidak ada route palsu brands/prompt-library/model-defaults', () => {
-    const paths = protectedPaths();
-    for (const fake of [
-      'settings/ai/brands',
-      'settings/ai/prompt-library',
-      'settings/ai/prompt-templates',
-      'settings/ai/model-defaults',
-    ]) {
-      expect(paths).not.toContain(fake);
-    }
+  test('brand & prompt mengikuti kontrak 4s: alias brands, halaman prompt nyata, tanpa model-defaults', () => {
+    const children = routeObjects.find(
+      (route) =>
+        isValidElement(route.element) &&
+        (route.element.type as { name?: string }).name === 'ProtectedLayout',
+    )?.children ?? [];
+    const byPath = new Map(children.map((c) => [c.path || '', c.element]));
+    const alias = byPath.get('settings/ai/brands');
+    expect(isValidElement(alias) && alias.type === Navigate).toBe(true);
+    expect((alias as { props: { to: string } }).props.to).toBe('/brands');
+    expect((byPath.get('settings/ai/prompt-templates') as { type: { name?: string } }).type.name).toBe('PromptTemplatesPage');
+    expect((byPath.get('settings/ai/prompt-library') as { type: { name?: string } }).type.name).toBe('PromptLibraryPage');
+    expect(byPath.has('settings/ai/model-defaults')).toBe(false);
   });
 
   test('ditautkan dari tab Pengaturan', async () => {
