@@ -1,4 +1,5 @@
 import { apiRequest, ApiError } from './client';
+import { findOAuth2Config } from './oauth2-connect';
 
 /**
  * Kontrak BE 4c (apps/api/src/routes/integrations.ts + channel-credentials-service.ts):
@@ -87,13 +88,7 @@ export function normalizeConfigMetadata(payload: unknown): ChannelConfigMetadata
 export function findTumblrOAuthConfig(
   metadata: readonly ChannelConfigMetadata[],
 ): ChannelConfigMetadata | null {
-  return metadata.find(
-    (config) =>
-      config.identifier === 'tumblr' &&
-      config.enabled &&
-      config.hasClientId &&
-      config.hasClientSecret,
-  ) ?? null;
+  return findOAuth2Config(metadata, 'tumblr');
 }
 
 export function normalizeConfigs(payload: unknown): ChannelConfigDisplay[] {

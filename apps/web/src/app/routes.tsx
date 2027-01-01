@@ -33,6 +33,7 @@ import { StockBrowserPage } from '../pages/StockBrowserPage';
 import { RepliesPage } from '../pages/RepliesPage';
 import { StudioCatalogPage } from '../pages/StudioCatalogPage';
 import { TumblrCallbackPage } from '../pages/TumblrCallbackPage';
+import { OAuth2CallbackPage } from '../pages/OAuth2CallbackPage';
 import { CommentsPage } from '../pages/CommentsPage';
 import { BroadcastSettingsPage } from '../pages/BroadcastSettingsPage';
 import { DevelopersHubPage } from '../pages/DevelopersHubPage';
@@ -135,8 +136,9 @@ export const routeObjects: RouteObject[] = [
       { path: 'settings/broadcast', element: <BroadcastSettingsPage /> },
       { path: 'settings/developers', element: <DevelopersHubPage /> },
       { path: 'settings/channels', element: <ChannelsPage /> },
-      // Callback OAuth Tumblr (route-map legacy /integrations/social/:provider, path persis).
+      // Callback OAuth2 host-tetap (route-map legacy /integrations/social/:provider, path persis).
       { path: 'integrations/social/tumblr', element: <TumblrCallbackPage /> },
+      { path: 'integrations/social/kick', element: <OAuth2CallbackPage providerId="kick" /> },
       { path: 'organizations', element: <OrganizationsPage /> },
 
       // Alias legacy yang terbukti ekuivalen (tanpa fetch/mutasi, replace).

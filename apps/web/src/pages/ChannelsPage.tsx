@@ -26,6 +26,7 @@ import { Input } from '../components/ui/form/input';
 import { Select } from '../components/ui/form/select';
 import { PageSkeleton } from '../components/States';
 import { TumblrConnectCard } from '../components/channels/TumblrConnectCard';
+import { OAuth2ConnectCard } from '../components/channels/OAuth2ConnectCard';
 
 function GeneralError({
   message,
@@ -423,6 +424,15 @@ export function ChannelsPage() {
             Channel terhubung
           </h2>
           <TumblrConnectCard
+            configStatus={configQuery.status}
+            configError={configQuery.error?.message || null}
+            onConfigRetry={configQuery.retry}
+            metadata={configQuery.metadata}
+            channels={integrationsQuery.channels}
+            onFocusConfigForm={focusConfigForm}
+          />
+          <OAuth2ConnectCard
+            providerId="kick"
             configStatus={configQuery.status}
             configError={configQuery.error?.message || null}
             onConfigRetry={configQuery.retry}
