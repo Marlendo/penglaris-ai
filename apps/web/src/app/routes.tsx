@@ -29,6 +29,7 @@ import { SignaturesPage } from '../pages/SignaturesPage';
 import { AiMediaSettingsPage } from '../pages/AiMediaSettingsPage';
 import { ApprovedAppsPage } from '../pages/ApprovedAppsPage';
 import { DataExportPage } from '../pages/DataExportPage';
+import { StockBrowserPage } from '../pages/StockBrowserPage';
 import { CommentsPage } from '../pages/CommentsPage';
 import { BroadcastSettingsPage } from '../pages/BroadcastSettingsPage';
 import { DevelopersHubPage } from '../pages/DevelopersHubPage';
@@ -94,6 +95,7 @@ export const routeObjects: RouteObject[] = [
       { path: 'media', element: <MediaPage /> },
       { path: 'media/designer', element: <DesignerListPage /> },
       { path: 'media/designer/view', element: <DesignerDetailPage /> },
+      { path: 'media/stock', element: <StockBrowserPage /> },
       { path: 'campaigns', element: <CampaignsPage /> },
       { path: 'campaigns/:id', element: <CampaignDetailPage /> },
       { path: 'comments', element: <CommentsPage /> },
@@ -139,6 +141,13 @@ export const routeObjects: RouteObject[] = [
       { path: 'user/me/notifications', element: <Navigate to="/notifications/preferences" replace /> },
       { path: 'settings/ai/brands', element: <Navigate to="/brands" replace /> },
       { path: 'settings/ai/brands/:id', element: <BrandSettingsAlias /> },
+      // Alias legacy stock browser (route-map 6 jenis) → panel tab terpusat.
+      { path: 'media/stock-photos', element: <Navigate to="/media/stock" replace /> },
+      { path: 'media/stock-videos', element: <Navigate to="/media/stock?tab=videos" replace /> },
+      { path: 'media/stock-vectors', element: <Navigate to="/media/stock?tab=vectors" replace /> },
+      { path: 'media/stock-stickers', element: <Navigate to="/media/stock?tab=stickers" replace /> },
+      { path: 'media/stock-icons', element: <Navigate to="/media/stock?tab=icons" replace /> },
+      { path: 'media/stock-audio', element: <Navigate to="/media/stock?tab=audio" replace /> },
     ],
   },
 ];

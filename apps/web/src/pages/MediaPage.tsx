@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { toFileDisplay } from '../api/files';
 import { FileActionDialog, type FileAction } from '../components/media/FileActionDialog';
 import { FolderManager } from '../components/media/FolderManager';
@@ -62,7 +63,15 @@ export function MediaPage() {
             dan unduhan memakai tautan konten terautentikasi, bukan lokasi penyimpanan server.
           </p>
         </div>
-        <Button onClick={focusUpload}>Unggah berkas</Button>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            to="/media/stock"
+            className="inline-flex min-h-11 items-center rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink-muted hover:bg-hover hover:text-ink"
+          >
+            Jelajahi stok
+          </Link>
+          <Button onClick={focusUpload}>Unggah berkas</Button>
+        </div>
       </header>
 
       <FolderManager
