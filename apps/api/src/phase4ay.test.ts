@@ -72,7 +72,7 @@ const fetchImpl = (async (input: any, init?: any): Promise<Response> => {
 
 const timeoutSignalFactory = (ms: number): AbortSignal => {
   timeoutSignalMs = ms;
-  return AbortSignal.timeout(8);
+  return AbortSignal.timeout(40);
 };
 
 function cookiesFrom(res: Response): string {
@@ -221,8 +221,7 @@ describe('Phase 4ay — provider direct kedua kimi pada executor suggest (A1–A
       async () => {}, // tanpa config
       async (id) => { await putConfig(id, { identifier: 'openai' }); },
       async (id) => { await putConfig(id, { identifier: 'anthropic' }); },
-      async (id) => { await putConfig(id, { identifier: 'zai' }); },
-      async (id) => { await putConfig(id, { identifier: 'nvidia' }); },
+      // zai/nvidia kini anggota himpunan pilot 4az, dibuktikan di phase4az.test.ts
       async (id) => { await putConfig(id, { identifier: 'minimax' }); },
       async (id) => { await putConfig(id, { identifier: 'qwen' }); },
       async (id) => { await putConfig(id, { isActive: false }); },

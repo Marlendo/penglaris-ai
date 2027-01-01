@@ -6,7 +6,7 @@ import { decryptSecret, isEncrypted } from '../lib/encryption';
 import { safeFetch, SafeFetchError, type SafeFetchDeps } from '../lib/safe-fetch';
 
 /**
- * Pilot AI generation 4ax/4ay: {apertus, kimi} × POST /ai/suggest
+ * Pilot AI generation 4ax/4ay/4az: {apertus, kimi, zai, nvidia} × POST /ai/suggest
  * (security_0001_ai-suggest-pilot A1–A14 berlaku identik per provider).
  *
  * Satu-satunya permukaan publik method `suggest({orgId,userId,prefix})`. Semua
@@ -19,7 +19,7 @@ import { safeFetch, SafeFetchError, type SafeFetchDeps } from '../lib/safe-fetch
  * (reservasi atomik terdistribusi + re-review security) sebelum diizinkan.
  */
 interface AiSuggestProviderSpec {
-  readonly identifier: 'apertus' | 'kimi';
+  readonly identifier: 'apertus' | 'kimi' | 'zai' | 'nvidia';
   readonly chatUrl: string;
   readonly defaultModel: string;
   /** Katalog model statis adapter legacy (bukan dari config tenant). */
@@ -30,6 +30,8 @@ interface AiSuggestProviderSpec {
  * Tabel spec server tunggal. Host & model berasal dari adapter legacy aktual:
  * - apertus: libraries/providers/apertus/src/v1/ai.adapter.ts:16-34 + metadata.ts:20-22
  * - kimi: libraries/providers/kimi/src/v1/ai.adapter.ts:12-54 + metadata.ts:20-24
+ * - zai: libraries/providers/zai/src/v1/ai.adapter.ts:12-56 + metadata.ts:20-25
+ * - nvidia: libraries/providers/nvidia/src/v1/ai.adapter.ts:10-63 + metadata.ts:20-25
  * Lifecycle/version tervalidasi dari katalog port 4k (lib/ai-provider-catalog.ts:20-60).
  */
 const SUGGEST_PROVIDER_SPECS: ReadonlyMap<string, AiSuggestProviderSpec> = new Map([
@@ -46,6 +48,24 @@ const SUGGEST_PROVIDER_SPECS: ReadonlyMap<string, AiSuggestProviderSpec> = new M
     catalogModels: new Set([
       'kimi-k2-0905-preview', 'kimi-k2-turbo-preview', 'kimi-k2-thinking',
       'kimi-latest', 'moonshot-v1-8k', 'moonshot-v1-32k', 'moonshot-v1-128k',
+    ]),
+  }],
+  ['zai', {
+    identifier: 'zai',
+    chatUrl: 'https://api.z.ai/api/paas/v4/chat/completions',
+    defaultModel: 'glm-4.5-air', // metadata.ts:22 low-reasoning[0], non-reasoning di ai.adapter.ts:26-34
+    catalogModels: new Set([
+      'glm-4.6', 'glm-4.5', 'glm-4.5-air', 'glm-4.5-flash', 'glm-4.5v', 'glm-4-plus',
+    ]),
+  }],
+  ['nvidia', {
+    identifier: 'nvidia',
+    chatUrl: 'https://integrate.api.nvidia.com/v1/chat/completions',
+    defaultModel: 'nvidia/nemotron-nano-9b-v2', // metadata.ts:21 low-reasoning[0], katalog ai.adapter.ts:52-56
+    catalogModels: new Set([
+      'nvidia/nemotron-3-super-120b-a12b', 'nvidia/nemotron-3-nano-30b-a3b',
+      'nvidia/llama-3.3-nemotron-super-49b-v1.5', 'nvidia/llama-3.1-nemotron-ultra-253b-v1',
+      'nvidia/llama-3.1-nemotron-70b-instruct', 'nvidia/nemotron-nano-9b-v2',
     ]),
   }],
 ]);
