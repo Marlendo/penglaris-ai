@@ -1,88 +1,57 @@
-# Agent development docs
+# Dokumen pengembangan agent — Penglaris AI
 
-This folder is the documentation set for **AI coding agents** working on the Postmill monorepo. It is
-written for LLMs: dense, path/symbol-exact, no prose padding. Read the doc for your task **before**
-writing code — every recipe here was verified against the codebase.
-
-`docs/` (VitePress site) is for **humans** (users, self-hosters, human contributors). Do not look
-there for development guidance; if this folder and `docs/` disagree, this folder wins — and fix the
-drift.
+Folder ini adalah **SSOT panduan untuk AI coding agent** yang bekerja di repositori Penglaris AI.
+Ditulis padat, berbasis path/symbol nyata, dan mengikuti stack sesudah scope-cut. **Baca dokumen
+untuk tugasmu sebelum menulis kode** — konvensi di sini mengikat implementasi.
 
 Root companions:
 
-- [`AGENTS.md`](../AGENTS.md) — entry point: golden rules, commands, invariants. Read first.
-- [`ARCHITECTURE.md`](../ARCHITECTURE.md) — system architecture: layout, request lifecycle, provider
-  kernel, data flows, RBAC/sessions.
+- [`AGENTS.md`](../AGENTS.md) — titik masuk: aturan emas, perintah, invarian keamanan. Baca pertama.
+- [`ARCHITECTURE.md`](../ARCHITECTURE.md) — arsitektur sistem: layout, alur request, identity/RBAC, batas domain.
 
-## Doc index
+## Peta tugas → dokumen
 
-| Doc | Read this when… |
+| Tugas | Baca |
 |---|---|
-| [`providers/overview.md`](./providers/overview.md) | Adding or touching **any** provider — kernel essentials + the universal add-a-provider recipe. Read before the domain doc. |
-| [`providers/ai.md`](./providers/ai.md) | Adding an AI/LLM provider (OpenAI-compatible fast path or bespoke). |
-| [`providers/social.md`](./providers/social.md) | Adding a social channel (OAuth, posting, capabilities matrix, composer component). |
-| [`providers/media.md`](./providers/media.md) | Adding a media-generation provider + studio (descriptor, CI registry gate). |
-| [`providers/storage.md`](./providers/storage.md) | Adding a storage provider (S3 factory; `StorageProviderType` enum migration). |
-| [`providers/shortlink.md`](./providers/shortlink.md) | Adding a short-link provider. |
-| [`providers/vpn.md`](./providers/vpn.md) | Adding a VPN/proxy provider. |
-| [`providers/contentpack.md`](./providers/contentpack.md) | Adding a premium content pack (BYOK stock media). |
-| [`providers/email.md`](./providers/email.md) | Adding an email provider (env-selected, not per-org). |
-| [`providers/auth.md`](./providers/auth.md) | Adding a login/auth provider (platform-level, rare). |
-| [`providers/comms.md`](./providers/comms.md) | Adding a bi-directional chat app (agent chat + notifications to Slack/Telegram/…). |
-| [`providers/payments.md`](./providers/payments.md) | Adding a subscription-billing provider (Stripe, PayPal, app stores, a local PSP). |
-| [`ui-standards.md`](./ui-standards.md) | Writing **any** frontend UI — tokens, primitives, modals, toasts, icons, states. |
-| [`frontend.md`](./frontend.md) | Frontend structure: routing, SWR/`useFetch`, contexts, error boundaries, dashboard widgets. |
-| [`backend.md`](./backend.md) | Any server-side change — layering rules + recipes (controller, DTO, repository, Inngest function). |
-| [`libraries.md`](./libraries.md) | Unsure where code lives — import aliases + per-directory tour + "where does new code go". |
-| [`database.md`](./database.md) | Changing `schema.prisma` — migration workflow, safety rules, enum additions. |
-| [`testing.md`](./testing.md) | Writing/running tests, provider conformance specs, lint, e2e. |
-| [`security.md`](./security.md) | Touching auth, encryption, outbound HTTP, secrets — the invariants you must not break. |
-| [`jobs.md`](./jobs.md) | Adding or modifying a background job (Inngest function catalog + recipe). |
-| [`notifications.md`](./notifications.md) | Sending user-facing email/in-app/push — the `NotificationService` chokepoint. |
-| [`campaigns.md`](./campaigns.md) | Working on Campaign Hub (models, services, UTM, share reports). |
-| [`billing.md`](./billing.md) | Gating features behind plans, metering (402 gate), the `PaymentsService` surface. |
-| [`video-rendering.md`](./video-rendering.md) | Touching the video render pipeline. |
+| Pembukaan / aturan umum / invarian | [`AGENTS.md`](../AGENTS.md) |
+| Arsitektur, alur data, batas layanan | [`ARCHITECTURE.md`](../ARCHITECTURE.md) |
+| Endpoint, layanan, dan layering backend | [`backend.md`](./backend.md) |
+| Perubahan skema database / migrasi | [`database.md`](./database.md) |
+| Autentikasi, enkripsi, outbound HTTP, rahasia | [`security.md`](./security.md) |
+| Struktur FE, routing, API client, hook per resource | [`frontend.md`](./frontend.md) |
+| Prinsip visual, primitive, state UI, copy pengguna | [`ui-standards.md`](./ui-standards.md) |
+| Test per package dan verifikasi manual | [`testing.md`](./testing.md) |
 
-## Reading order for common tasks
+## Stack aktual (sesudah scope-cut)
 
-- **New provider (any domain):** `providers/overview.md` → the domain doc → `database.md` (if an
-  enum/model changes) → `testing.md` (conformance specs).
-- **New UI page/feature:** `ui-standards.md` → `frontend.md` → `backend.md` (for the endpoint).
-- **New REST endpoint:** `backend.md` → `database.md` (if schema changes) → `security.md` (gates,
-  DTO validation) → `frontend.md` (SWR consumption).
-- **New background job:** `jobs.md` → `backend.md` (Inngest recipe) → `notifications.md` (if it
-  notifies).
-- **Schema change:** `database.md` → `backend.md` (repository convention).
-- **Unfamiliar subsystem:** `ARCHITECTURE.md` → `libraries.md` → the subsystem doc.
+- **Backend:** Bun + Hono + Drizzle di `apps/api`, bersama `packages/db` dan `packages/domain`.
+- **Frontend:** Vite + React + React Router di `apps/web` (port dev **5174**, proxy `/api` ke backend
+  port 3000), Tailwind 4, primitive milik sendiri hasil migrasi.
+- Tidak ada Next.js, Mantine, SWR, NestJS, Prisma, ataupun library bersama lawas di stack baru.
+- `plan/` adalah **artefak kerja orkestrasi** (spesifikasi, keputusan PM, review security/SA), bukan
+  dokumentasi produk dan bukan kontrak runtime; bila berkata berbeda dengan kode, kode yang menang.
+- `docs/manual-testing/` adalah rujukan **tutorial human** untuk verifikasi full-flow (di luar situs
+  dokumentasi VitePress lawas yang telah dihapus; disediakan terpisah bila dibutuhkan).
 
-## Skills
+## Status scope-cut & Cloudflare
 
-[`agents/skills/`](./skills/) holds executable **skills** — task-oriented procedures (`SKILL.md`
-with YAML frontmatter) that wrap the docs above. When a request matches a skill, follow the skill;
-it inlines the load-bearing rules and cites the docs for depth.
+Scope produk dipangkas ke fondasi yang benar-benar berjalan: penjadwalan/penyambungan channel,
+composer dengan ghost suggestion dan panel kepatuhan, katalog provider/studio dan browser stok yang
+jujur seadanya. **Tidak ada eksekusi studio/designer-render, agent, ataupun analytics-ingestion** —
+permukaan read-only/katalog yang tampil tidak boleh diklaim hidup.
 
-| Skill | Use when… |
-|---|---|
-| [`add-ai-provider`](./skills/add-ai-provider/SKILL.md) | Adding an AI/LLM provider (OpenAI-compatible or bespoke). |
-| [`add-social-provider`](./skills/add-social-provider/SKILL.md) | Adding a social channel (OAuth, posting, composer). |
-| [`add-media-provider`](./skills/add-media-provider/SKILL.md) | Adding a media-generation provider + studio. |
-| [`add-storage-provider`](./skills/add-storage-provider/SKILL.md) | Adding a storage/S3 backend. |
-| [`add-shortlink-provider`](./skills/add-shortlink-provider/SKILL.md) | Adding a URL shortener. |
-| [`add-vpn-provider`](./skills/add-vpn-provider/SKILL.md) | Adding a VPN/proxy egress provider. |
-| [`add-contentpack-provider`](./skills/add-contentpack-provider/SKILL.md) | Adding a premium stock content pack. |
-| [`add-email-provider`](./skills/add-email-provider/SKILL.md) | Adding a transactional email provider. |
-| [`add-payments-provider`](./skills/add-payments-provider/SKILL.md) | Adding a payment provider (PSP, regional gateway, app store). |
-| [`add-auth-provider`](./skills/add-auth-provider/SKILL.md) | Adding a login/SSO provider (platform-level, rare). |
-| [`new-endpoint`](./skills/new-endpoint/SKILL.md) | Adding a REST endpoint / controller. |
-| [`new-inngest-job`](./skills/new-inngest-job/SKILL.md) | Adding a background/scheduled job. |
-| [`schema-change`](./skills/schema-change/SKILL.md) | Changing `schema.prisma` (models, columns, enums). |
-| [`new-ui`](./skills/new-ui/SKILL.md) | Building a UI page/component/form. |
-| [`dashboard-widget`](./skills/dashboard-widget/SKILL.md) | Adding a `/dashboard` widget. |
-| [`send-notification`](./skills/send-notification/SKILL.md) | Sending user-facing email/in-app/push, or adding a category. |
-| [`write-tests`](./skills/write-tests/SKILL.md) | Writing specs, running suites, provider conformance tests. |
+Konfigurasi lokal Cloudflare ada di `apps/web/wrangler.toml` (`pages_build_output_dir = "./dist"`),
+tetapi **runtime API `workerd` ditunda**; deploy tidak dilakukan.
 
-## Maintenance
+## Urutan baca umum
 
-These docs must stay in sync with the code. When you change a convention, contract, registration
-step, or invariant described here, update the matching doc **and** any skill that inlines it in the
-same change. Cite real paths and symbols; verify before writing.
+- **UI/page baru:** `ui-standards.md` → `frontend.md` → `backend.md` (bila ada endpoint baru).
+- **Endpoint baru:** `backend.md` → `database.md` (bila skema berubah) → `security.md` (gate/DTO) →
+  `frontend.md` (konsumsi FE).
+- **Perubahan skema:** `database.md` → `backend.md` → `testing.md`.
+- **Verifikasi akhir:** `testing.md`.
+
+## Pemeliharaan
+
+Jika konvensi, kontrak, atau invarian berubah, perbarui dokumen yang bersangkutan **dalam perubahan
+yang sama**. Kutip path dan symbol nyata; verifikasi terhadap kode sebelum menulis.

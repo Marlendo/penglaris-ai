@@ -2,29 +2,29 @@
 
 ## Introduction
 
-The Postmill app is committed to ensuring the security and integrity of our users' data. This security policy outlines our procedures for handling security vulnerabilities and our disclosure policy.
+The Penglaris AI app is committed to ensuring the security and integrity of our users' data. This security policy outlines our procedures for handling security vulnerabilities and our disclosure policy.
 
 ## Scope
 
-We, at Postmill (postmill-ai), cover the following scopes for vulnerability disclosures:
+We, at Penglaris AI (penglaris-ai), cover the following scopes for vulnerability disclosures:
 
-- The core repository for `postmill-app` (github.com/postmill-ai/postmill-app)
-- All `postmill-ai` repositories that are official components, tooling, or integrations of Postmill
-- Official Postmill container images published under `postmill-ai` on GHCR
-- Official Postmill CLI tools and NPM packages (NPM org: @postmill-ai)
-- Postmill-Cloud related infrastructure & services. (API, Frontend, Configurations etc.)
-- Plugins for Postmill maintained within the `postmill-ai` organization
+- The core repository for `penglaris-ai` (github.com/penglaris-ai/penglaris-ai)
+- All `penglaris-ai` repositories that are official components, tooling, or integrations of Penglaris AI
+- Official Penglaris AI container images published under `penglaris-ai` on GHCR
+- Official Penglaris AI CLI tools and NPM packages (NPM org: @penglaris-ai)
+- Penglaris AI Cloud related infrastructure & services. (API, Frontend, Configurations etc.)
+- Plugins for Penglaris AI maintained within the `penglaris-ai` organization
 
 Vulnerabilities in third-party dependencies or user-hosted infrastructure are outside of this scope.
 
 ## Supported Versions
 
-This project currently only supports the latest release. We recommend that users always use the latest version of the Postmill app to ensure they have the latest security patches.
+This project currently only supports the latest release. We recommend that users always use the latest version of the Penglaris AI app to ensure they have the latest security patches.
 *CVE IDs will only be assigned to vulnerabilities affecting currently supported versions.*
 
 ## Reporting Security Vulnerabilities
 
-If you discover a security vulnerability in the Postmill app, please report it through the [GitHub Security Advisory system](https://github.com/postmill-ai/postmill-app/security/advisories/new).
+If you discover a security vulnerability in the Penglaris AI app, please report it through the [GitHub Security Advisory system](https://github.com/penglaris-ai/penglaris-ai/security/advisories/new).
 
 When reporting a security vulnerability, please provide as much detail as possible, including:
 
