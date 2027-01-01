@@ -450,6 +450,15 @@ export function ChannelsPage() {
             channels={integrationsQuery.channels}
             onFocusConfigForm={focusConfigForm}
           />
+          <OAuth2ConnectCard
+            providerId="slack"
+            configStatus={configQuery.status}
+            configError={configQuery.error?.message || null}
+            onConfigRetry={configQuery.retry}
+            metadata={configQuery.metadata}
+            channels={integrationsQuery.channels}
+            onFocusConfigForm={focusConfigForm}
+          />
           <DevToChannelCard
             status={integrationsQuery.status}
             error={integrationsQuery.error?.message || null}

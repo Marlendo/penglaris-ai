@@ -140,6 +140,7 @@ export const routeObjects: RouteObject[] = [
       { path: 'integrations/social/tumblr', element: <TumblrCallbackPage /> },
       { path: 'integrations/social/kick', element: <OAuth2CallbackPage providerId="kick" /> },
       { path: 'integrations/social/reddit', element: <OAuth2CallbackPage providerId="reddit" /> },
+      { path: 'integrations/social/slack', element: <OAuth2CallbackPage providerId="slack" /> },
       { path: 'organizations', element: <OrganizationsPage /> },
 
       // Alias legacy yang terbukti ekuivalen (tanpa fetch/mutasi, replace).

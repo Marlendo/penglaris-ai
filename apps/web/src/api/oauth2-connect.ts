@@ -3,7 +3,7 @@ import type { ChannelConfigMetadata } from './channel-configs';
 import { findIntegrationByProvider, type IntegrationDisplay } from './integrations';
 
 /** Hanya provider host-tetap yang terdaftar di BE (tanpa handler provider lain). */
-export const OAUTH2_PROVIDER_IDS = ['tumblr', 'kick', 'reddit'] as const;
+export const OAUTH2_PROVIDER_IDS = ['tumblr', 'kick', 'reddit', 'slack'] as const;
 export type OAuth2ProviderId = (typeof OAUTH2_PROVIDER_IDS)[number];
 
 export interface OAuth2ConnectSpec {
@@ -83,6 +83,27 @@ export const OAUTH2_CONNECT_SPECS: Readonly<Record<OAuth2ProviderId, OAuth2Conne
     // Reddit publisher menerima self-post teks saja dengan judul & subreddit; media/link ditolak.
     capabilityNote:
       'Reddit mendukung posting teks (self-post) yang memerlukan judul dan subreddit pada postingan; media belum tersedia.',
+  },
+  slack: {
+    identifier: 'slack',
+    displayName: 'Slack',
+    callbackPath: '/integrations/social/slack',
+    authorizePath: '/integrations/social/slack/authorize',
+    callbackApiPath: '/integrations/social/slack/callback',
+    channelsPath: '/settings/channels',
+    authorize402Copy: 'Langganan aktif diperlukan untuk menghubungkan Slack.',
+    authorize403Copy: 'Anda tidak memiliki izin untuk menambahkan channel Slack organisasi ini.',
+    authorize409Copy:
+      'Konfigurasi Slack belum lengkap atau alamat pengalihannya belum cocok. Periksa konfigurasi channel organisasi lalu coba lagi.',
+    callback400Copy:
+      'Penghubungan Slack kedaluwarsa atau sudah dipakai. Mulai lagi dari halaman channel.',
+    callback403Copy:
+      'Tautan penghubungan Slack tidak cocok dengan sesi ini. Mulai lagi dari halaman channel.',
+    configMissingCopy:
+      'Konfigurasi Slack aktif belum tersedia. Buat konfigurasi channel Slack dengan kredensial organisasi terlebih dahulu.',
+    // Slack publisher mengirim teks mrkdwn ke settings.channel; media ditolak di BE.
+    capabilityNote:
+      'Slack mengirim pesan teks ke kanal yang dipilih pada postingan; media belum tersedia.',
   },
 };
 
