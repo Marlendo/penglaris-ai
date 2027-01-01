@@ -172,3 +172,5 @@ Gate per area: build Vite hijau, screenshot desktop+mobile, 4 state (loading/emp
 - Phase 5 area sets & tags berjalan (FE): kontrak BE 4b aktual `/sets` + `/posts/tags` sudah siap dipakai.
 - Phase 4k (selesai): AI config — katalog 31 provider dari metadata aktual (7 direct/19 hub/5 action; **drift vs AGENTS.md “17 direct + 14 hubs” dicatat untuk dibetulkan di Phase 10 update SSOT**), CRUD config per-org terenkripsi v2: metadata-only, `isAiEnabled`/`GET /ai/status` tanpa cabang env sama sekali (test membuktikan env AI dummy tetap off), spend log read; commit 7a037c63 terverifikasi PM (test 67 pass). Generasi/test-connection/model-list ditunda.
 - Phase 4l berjalan (BE): API keys (hash-only, tampil sekali) + announcements read.
+- Phase 5 area sets & tags (selesai): `/settings/content/sets` dengan sets CRUD (PUT berisi id, dialog nama) + tags preset warna aman; commit d5636b21 terverifikasi PM (test 119 pass, smoke integrasi FE↔BE oleh FE lulus).
+- Phase 5 settings AI berjalan (FE): halaman `/settings/ai` mengikuti kontrak 4k (katalog 31, config metadata-only, status, spend read).
