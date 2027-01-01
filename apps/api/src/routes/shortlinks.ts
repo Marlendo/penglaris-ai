@@ -52,6 +52,30 @@ function clientIp(c: { req: { header: (name: string) => string | undefined } }):
   return c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip') || 'local';
 }
 
+/**
+ * Base URL publik untuk shortUrl: PUBLIC_BASE_URL bila valid http/https,
+ * else origin request (perilaku lama). Tidak pernah melempar error.
+ */
+export function resolveShortLinkBase(requestOrigin: string, configured?: string): string {
+  const raw = (configured ?? process.env.PUBLIC_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  if (raw) {
+    try {
+      const parsed = new URL(raw);
+      if (
+        (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+        parsed.hostname &&
+        !parsed.username &&
+        !parsed.password
+      ) {
+        return (parsed.origin + parsed.pathname.replace(/\/+$/, '')).replace(/\/+$/, '');
+      }
+    } catch {
+      // env invalid → fallback origin request
+    }
+  }
+  return requestOrigin;
+}
+
 export function createShortLinkRoute(deps: {
   db: LocalDbClient;
   jwtSecret?: string;
@@ -98,7 +122,7 @@ export function createShortLinkRoute(deps: {
 
   route.post('/shortlinks', requireAuth, bindContextOrg, linkWrite, async (c) => {
     const body = await parseJson(c, createLinkSchema);
-    const origin = new URL(c.req.url).origin;
+    const origin = resolveShortLinkBase(new URL(c.req.url).origin);
     return success(c, { shortLink: await service.createLink(c.get('orgId')!, body, origin) }, { status: 201 });
   });
 
