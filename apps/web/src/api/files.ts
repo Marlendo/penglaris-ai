@@ -203,6 +203,22 @@ export const fileApi = {
     apiRequest<unknown>(`/files/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
   remove: (id: string) =>
     apiRequest<unknown>(`/files/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** Opsi gambar untuk picker: `id` hanya value, `name` label tampilan. */
+  listImageOptions: () =>
+    apiRequest<unknown>('/files?type=image&limit=50').then((payload) => {
+      const obj = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+      const list = Array.isArray(payload)
+        ? payload
+        : obj && Array.isArray(obj.files)
+          ? obj.files
+          : [];
+      return list.flatMap((row): Array<{ id: string; name: string }> => {
+        const r = row && typeof row === 'object' ? (row as Record<string, unknown>) : null;
+        if (!r || typeof r.id !== 'string' || !r.id.trim()) return [];
+        const name = typeof r.name === 'string' && r.name.trim() ? r.name : 'Gambar';
+        return [{ id: r.id, name }];
+      });
+    }),
 };
 
 /** Pesan field untuk error PATCH berkas tanpa pesan backend mentah. */
