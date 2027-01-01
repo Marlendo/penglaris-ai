@@ -25,6 +25,7 @@ import { createAiSettingsRoute } from './routes/ai-settings';
 import { createApiKeyRoute } from './routes/api-keys';
 import { createAnnouncementsRoute } from './routes/announcements';
 import { createDesignRoute } from './routes/designs';
+import { createDesignTemplateRoute } from './routes/design-templates';
 import { createAutopostRoute } from './routes/autopost';
 import { createWebhookRoute } from './routes/webhooks';
 import { createBrandRoute } from './routes/brands';
@@ -78,6 +79,7 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createApiKeyRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createAnnouncementsRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignRoute({ db, jwtSecret: deps.jwtSecret }));
+  app.route('/', createDesignTemplateRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createAutopostRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createWebhookRoute({ db, jwtSecret: deps.jwtSecret, webhookDispatcher }));
   app.route('/', createBrandRoute({ db, jwtSecret: deps.jwtSecret }));
