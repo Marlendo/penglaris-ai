@@ -1,15 +1,14 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { LocalDbClient } from '@penglaris/db';
-import { integrations } from '@penglaris/db';
 import { getMaxFileSizeBytes } from '../lib/media-storage';
-import { decryptSecret } from '../lib/encryption';
+import { createPinnedEgress, type PinnedEgress, type ProviderEgressDeps } from '../lib/oauth2-egress';
+import { TUMBLR_OAUTH_SPEC } from '../lib/oauth2-providers';
 import {
   TumblrHttpError,
   buildTumblrMultipart,
   buildTumblrNpfPayload,
-  tumblrJsonFetch,
-  tumblrMultipartFetch,
-  type TumblrEgressDeps,
+  TUMBLR_AUTH_RESPONSE_MAX_BYTES,
+  TUMBLR_PUBLISH_RESPONSE_MAX_BYTES,
 } from '../lib/tumblr-egress';
 import {
   TUMBLR_ALLOWED_PHOTO_MIME,
@@ -22,26 +21,22 @@ import {
   tumblrPhotoSizeLimit,
   type TumblrMediaAttachment,
 } from '../lib/tumblr-media';
-import {
-  TUMBLR_AUTH_RESPONSE_MAX_BYTES,
-  TUMBLR_BLOG_NAME_PATTERN,
-  TUMBLR_PUBLISH_RESPONSE_MAX_BYTES,
-  TUMBLR_TOKEN_URL,
-  assertTumblrPostId,
-} from '../lib/tumblr-oauth';
+import { TUMBLR_BLOG_NAME_PATTERN, assertTumblrPostId } from '../lib/tumblr-oauth';
 import { webhookTimeoutMs } from '../lib/safe-fetch';
 import { ChannelCredentialsService } from './channel-credentials-service';
 import { FileService } from './file-service';
+import { IntegrationService } from './integration-service';
+import { OAuth2PublisherSupport } from './oauth2-publisher-support';
 import {
   PublisherUnavailableError,
   type PostPublisher,
   type PublishResult,
 } from './post-publisher';
-import { IntegrationService } from './integration-service';
 
 const UNAVAILABLE = 'Channel Tumblr tidak tersedia untuk publikasi ini.';
+const POSTS_PATTERN = /^https:\/\/api\.tumblr\.com\/v2\/blog\/[a-z0-9][a-z0-9-]{0,127}\/posts$/;
 
-export interface TumblrPublisherDeps extends TumblrEgressDeps {
+export interface TumblrPublisherDeps extends ProviderEgressDeps {
   db: LocalDbClient;
   encryptionKey?: string;
   credentialsService?: ChannelCredentialsService;
@@ -65,9 +60,8 @@ interface PublishRequest {
 
 /**
  * Publisher Tumblr teks + foto tunggal (SA §3.3, security P1/P1-1…P1-7,
- * milestone M1–M8). Format kanonik `posts.image` = JSON array ≤1 entri
- * `["<fileId>"]` atau `[{id, alt?}]` (sumber alt tunggal = entri post).
- * - Mutex per-integration + re-read DB; refresh sekali + CAS ciphertext.
+ * milestone M1–M8) di atas framework 4al. Mutex/CAS-refresh dipakai bersama
+ * lewat `OAuth2PublisherSupport`; seluruh validasi M1–M8 tidak berubah.
  * - M8 no-follow: semua 3xx pada publish = ERROR, leg kedua 0 request.
  * - Runbook duplikat (M7): bila respons hilang setelah Tumblr memproses POST,
  *   post jatuh ERROR dan requeue manual dapat menggandakan foto. Operator
@@ -77,19 +71,13 @@ interface PublishRequest {
  * - Tidak pernah meng-log state/code/URL/token/snippet bytes foto.
  */
 export class TumblrPublisher implements PostPublisher {
-  private readonly db: LocalDbClient;
-  private readonly encryptionKey?: string;
-  private readonly credentials: ChannelCredentialsService;
-  private readonly integrationService: IntegrationService;
+  private readonly support: OAuth2PublisherSupport;
   private readonly fileService: FileService;
-  private readonly egress: TumblrEgressDeps;
-  private readonly locks = new Map<string, Promise<void>>();
+  private readonly egress: ProviderEgressDeps;
+  private readonly pinned: PinnedEgress;
 
   constructor(deps: TumblrPublisherDeps) {
-    this.db = deps.db;
-    this.encryptionKey = deps.encryptionKey;
-    this.credentials = deps.credentialsService ?? new ChannelCredentialsService(deps.db, deps.encryptionKey);
-    this.integrationService = deps.integrationService ?? new IntegrationService(deps.db, deps.encryptionKey);
+    this.support = new OAuth2PublisherSupport(deps);
     this.fileService = deps.fileService ?? new FileService(deps.db);
     this.egress = {
       ...(deps.env ? { env: deps.env } : {}),
@@ -97,35 +85,17 @@ export class TumblrPublisher implements PostPublisher {
       ...(deps.resolveImpl ? { resolveImpl: deps.resolveImpl } : {}),
       ...(deps.timeoutSignalFactory ? { timeoutSignalFactory: deps.timeoutSignalFactory } : {}),
     };
-  }
-
-  private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const previous = this.locks.get(key) ?? Promise.resolve();
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => { release = resolve; });
-    const tail = previous.then(() => gate);
-    this.locks.set(key, tail);
-    await previous;
-    try {
-      return await fn();
-    } finally {
-      release();
-      if (this.locks.get(key) === tail) this.locks.delete(key);
-    }
-  }
-
-  private loadIntegration(orgId: string, id: string): typeof integrations.$inferSelect | undefined {
-    return this.db
-      .select()
-      .from(integrations)
-      .where(
-        and(
-          eq(integrations.id, id),
-          eq(integrations.organizationId, orgId),
-          isNull(integrations.deletedAt),
-        ),
-      )
-      .get();
+    this.pinned = createPinnedEgress(
+      {
+        identifier: 'tumblr',
+        allowedUrls: [TUMBLR_OAUTH_SPEC.tokenUrl],
+        allowedPatterns: [POSTS_PATTERN],
+        authResponseMaxBytes: TUMBLR_AUTH_RESPONSE_MAX_BYTES,
+        publishResponseMaxBytes: TUMBLR_PUBLISH_RESPONSE_MAX_BYTES,
+        errorClass: TumblrHttpError,
+      },
+      this.egress,
+    );
   }
 
   /** M1/M6: fail-fast tanpa baca blob maupun egress. */
@@ -222,7 +192,7 @@ export class TumblrPublisher implements PostPublisher {
     const headers = { Authorization: `Bearer ${accessToken}` };
     const data =
       request.contentType === 'application/json'
-        ? await tumblrJsonFetch<{ response?: { id_string?: unknown; id?: unknown } }>(
+        ? await this.pinned.jsonFetch<{ response?: { id_string?: unknown; id?: unknown } }>(
             url,
             {
               method: 'POST',
@@ -230,10 +200,10 @@ export class TumblrPublisher implements PostPublisher {
               body: request.body as string,
               timeoutMs: request.timeoutMs,
               maxBytes: TUMBLR_PUBLISH_RESPONSE_MAX_BYTES,
+              followRedirects: false,
             },
-            this.egress,
           )
-        : await tumblrMultipartFetch<{ response?: { id_string?: unknown; id?: unknown } }>(
+        : await this.pinned.multipartFetch<{ response?: { id_string?: unknown; id?: unknown } }>(
             url,
             {
               body: request.body as Uint8Array,
@@ -242,7 +212,6 @@ export class TumblrPublisher implements PostPublisher {
               timeoutMs: request.timeoutMs,
               maxBytes: TUMBLR_PUBLISH_RESPONSE_MAX_BYTES,
             },
-            this.egress,
           );
     const rawId = data?.response?.id_string ?? data?.response?.id;
     const postId = assertTumblrPostId(rawId);
@@ -260,9 +229,9 @@ export class TumblrPublisher implements PostPublisher {
     const payload = this.parsePayload(post);
 
     // Mutex menutupi seluruh operasi publish per-integration (P1-4 butir 1).
-    return this.withLock(`${orgId}:${integration.id}`, async () => {
+    return this.support.withLock(`${orgId}:${integration.id}`, async () => {
       // Penunggu WAJIB membaca ulang baris DB terkini setelah lock.
-      const row = this.loadIntegration(orgId, integration.id);
+      const row = this.support.loadIntegration(orgId, integration.id);
       if (
         !row ||
         row.providerIdentifier !== 'tumblr' ||
@@ -272,12 +241,11 @@ export class TumblrPublisher implements PostPublisher {
       ) {
         throw new PublisherUnavailableError(UNAVAILABLE);
       }
-      // Resolusi bytes final di dalam lock, sebelum egress apa pun.
       const photo = payload.media ? await this.resolvePhoto(orgId, payload.media) : null;
       const request = this.buildRequest(payload, photo);
       let token: string;
       try {
-        token = await decryptSecret(row.token, this.encryptionKey);
+        token = await this.support.decrypt(row.token);
       } catch {
         throw new PublisherUnavailableError(UNAVAILABLE);
       }
@@ -285,75 +253,15 @@ export class TumblrPublisher implements PostPublisher {
       try {
         return await this.publishOnce(token, row.internalId, request);
       } catch (err) {
-        if (!(err instanceof TumblrHttpError) || err.status !== 401 || !row.refreshToken) {
+        if (!(err instanceof TumblrHttpError) || err.status !== 401) {
           throw new PublisherUnavailableError(UNAVAILABLE);
         }
-        // Refresh tepat satu kali per publish (P1-4).
-        let oldRefreshPlain: string;
-        try {
-          oldRefreshPlain = await decryptSecret(row.refreshToken, this.encryptionKey);
-        } catch {
-          this.integrationService.casMarkRefreshNeeded(orgId, row.id, row.refreshToken);
-          throw new PublisherUnavailableError(UNAVAILABLE);
-        }
-
-        let grant: { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown };
-        try {
-          const config = await this.credentials.resolveOrgOAuthConfig(orgId, row.providerConfigId ?? '', 'tumblr');
-          grant = await tumblrJsonFetch<typeof grant>(
-            TUMBLR_TOKEN_URL,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-              body: new URLSearchParams({
-                grant_type: 'refresh_token',
-                refresh_token: oldRefreshPlain,
-                client_id: config.clientId,
-                client_secret: config.clientSecret,
-              }).toString(),
-              maxBytes: TUMBLR_AUTH_RESPONSE_MAX_BYTES,
-            },
-            this.egress,
-          );
-          if (typeof grant.access_token !== 'string' || !grant.access_token) {
-            throw new TumblrHttpError(0);
-          }
-        } catch {
-          this.integrationService.casMarkRefreshNeeded(orgId, row.id, row.refreshToken);
-          throw new PublisherUnavailableError(UNAVAILABLE);
-        }
-
-        const nextRefresh = typeof grant.refresh_token === 'string' && grant.refresh_token
-          ? grant.refresh_token
-          : oldRefreshPlain;
-        const expiresIn = typeof grant.expires_in === 'number' && Number.isFinite(grant.expires_in)
-          ? Math.min(Math.max(grant.expires_in, 60), 31_536_000)
-          : 3600;
-        // Persist SEBELUM retry, CAS atas ciphertext refresh lama (P1-4 butir 2-3).
-        const persisted = await this.integrationService.casRotateTokens(orgId, row.id, row.refreshToken, {
-          accessToken: grant.access_token,
-          refreshToken: nextRefresh,
-          expiresAt: new Date(Date.now() + expiresIn * 1000),
-        });
-        if (!persisted) {
-          // CAS-0: abort + re-read, jangan publish dengan grant tak terpersist.
-          this.loadIntegration(orgId, row.id);
-          throw new PublisherUnavailableError(UNAVAILABLE);
-        }
-        const fresh = this.loadIntegration(orgId, row.id);
-        if (!fresh || fresh.refreshNeeded || fresh.disabled) {
-          throw new PublisherUnavailableError(UNAVAILABLE);
-        }
-        let freshToken: string;
-        try {
-          freshToken = await decryptSecret(fresh.token, this.encryptionKey);
-        } catch {
-          throw new PublisherUnavailableError(UNAVAILABLE);
-        }
+        // Refresh tepat satu kali per publish (P1-4); CAS ciphertext + persist-sebelum-retry.
+        const refreshed = await this.support.refreshAfter401(orgId, row, TUMBLR_OAUTH_SPEC, this.egress);
         // M4c: bangun ulang body penuh dari bytes yang sama (bukan stream terkonsumsi).
         const retryRequest = this.buildRequest(payload, photo);
         try {
-          return await this.publishOnce(freshToken, fresh.internalId, retryRequest);
+          return await this.publishOnce(refreshed.accessToken, refreshed.integration.internalId, retryRequest);
         } catch {
           throw new PublisherUnavailableError(UNAVAILABLE);
         }

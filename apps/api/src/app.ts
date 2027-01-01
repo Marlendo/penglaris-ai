@@ -37,7 +37,7 @@ import { createDesignRoute } from './routes/designs';
 import { createDesignBatchReadRoute } from './routes/design-batch-read';
 import { createStudioCatalogRoute } from './routes/studio-catalog';
 import { createStockImportRoute } from './routes/stock-import';
-import { createTumblrOAuthRoute } from './routes/tumblr-oauth';
+import { createOAuth2ConnectRoute } from './routes/oauth2-connect';
 import { createDesignTemplateRoute } from './routes/design-templates';
 import { createAutopostRoute } from './routes/autopost';
 import { createWebhookRoute } from './routes/webhooks';
@@ -58,6 +58,8 @@ import { StockImportService } from './services/stock-import-service';
 import { ChannelCredentialsService } from './services/channel-credentials-service';
 import { IntegrationService } from './services/integration-service';
 import { TumblrOAuthService } from './services/tumblr-oauth-service';
+import { KickOAuthService } from './services/kick-oauth-service';
+import type { HostPinnedOAuth2Service } from './services/oauth2-connect-service';
 
 export interface AppDependencies {
   db?: LocalDbClient;
@@ -69,6 +71,7 @@ export interface AppDependencies {
   stockImportService?: StockImportService;
   cacheStore?: CacheStore;
   tumblrOAuthService?: TumblrOAuthService;
+  oauth2Services?: readonly HostPinnedOAuth2Service[];
 }
 
 export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
@@ -117,12 +120,25 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   // Batch read lebih dulu dari `/media/designs/:id` (4m) agar tidak tertangkap param dinamis.
   app.route('/', createStudioCatalogRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createStockImportRoute({ db, jwtSecret: deps.jwtSecret, service: deps.stockImportService }));
-  const tumblrOAuthService = deps.tumblrOAuthService ?? new TumblrOAuthService({
+  // Framework OAuth2 host-tetap 4al: satu route factory per provider, dedupe by identifier
+  // sehingga override test (`tumblrOAuthService`) tetap menang tanpa duplikat path.
+  const oauthServices = new Map<string, HostPinnedOAuth2Service>();
+  const oauthDeps = {
     credentials: new ChannelCredentialsService(db, deps.encryptionKey),
     integrations: new IntegrationService(db, deps.encryptionKey),
     cache: cacheStore,
-  });
-  app.route('/', createTumblrOAuthRoute({ db, jwtSecret: deps.jwtSecret, service: tumblrOAuthService }));
+  };
+  for (const service of [
+    new TumblrOAuthService(oauthDeps),
+    new KickOAuthService(oauthDeps),
+    ...(deps.tumblrOAuthService ? [deps.tumblrOAuthService] : []),
+    ...(deps.oauth2Services ?? []),
+  ]) {
+    oauthServices.set(service.spec.identifier, service);
+  }
+  for (const service of oauthServices.values()) {
+    app.route('/', createOAuth2ConnectRoute({ db, jwtSecret: deps.jwtSecret, service }));
+  }
   app.route('/', createDesignBatchReadRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignTemplateRoute({ db, jwtSecret: deps.jwtSecret }));

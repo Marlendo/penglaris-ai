@@ -208,6 +208,7 @@ export class IntegrationService {
       providerConfigId: string;
       providerVersion?: string;
       picture?: string;
+      profile?: string;
     },
   ): Promise<{ integration: ReturnType<typeof toMetadata>; created: boolean }> {
     const encryptedToken = await encryptSecret(input.token, this.encryptionKey);
@@ -238,6 +239,7 @@ export class IntegrationService {
           providerConfigId: input.providerConfigId,
           providerVersion: input.providerVersion ?? 'v1',
           ...(input.picture ? { picture: input.picture } : {}),
+          ...(input.profile ? { profile: input.profile } : {}),
           disabled: false,
           inBetweenSteps: false,
           refreshNeeded: false,
@@ -271,6 +273,7 @@ export class IntegrationService {
           providerConfigId: input.providerConfigId,
           providerVersion: input.providerVersion ?? 'v1',
           ...(input.picture ? { picture: input.picture } : {}),
+          ...(input.profile ? { profile: input.profile } : {}),
           disabled: false,
           inBetweenSteps: false,
           refreshNeeded: false,
