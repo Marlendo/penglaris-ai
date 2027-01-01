@@ -1,45 +1,31 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import fs from 'node:fs';
-import path from 'node:path';
 import { applyMigrations, createLocalDb, seedRbacCatalog, type LocalDbClient } from '@penglaris/db';
 import { createApp } from './app';
+import {
+  STUDIO_DESCRIPTOR_CATALOG,
+  type StudioDescriptorEntry,
+} from './lib/studio-descriptor-registry';
+
+/**
+ * Sumber kebenaran test = modul statis runtime stack baru
+ * `lib/studio-descriptor-registry.ts:STUDIO_DESCRIPTOR_CATALOG` (34 studio,
+ * 71 tab, 398 field descriptor). Sebelum Phase 6b, isi modul ini diverifikasi
+ * byte-identik terhadap gabungan
+ * `libraries/nestjs-libraries/src/ai/defaults/studio-descriptor-fields.generated.ts`
+ * (tabs) + `libraries/providers/<id>/src/v1/metadata.ts` (displayName,
+ * mediaCategories); kedua folder legacy kini dihapus, sehingga test tidak lagi
+ * membaca filesystem legacy sama sekali.
+ *
+ * Empat studio bespoke (`deepgram`, `heygen`, `pika`, `replicate`) memang tidak
+ * masuk katalog descriptor dan tetap ditunda (kontrak 4ag).
+ */
+const REGISTRY: ReadonlyMap<string, StudioDescriptorEntry> = new Map(
+  STUDIO_DESCRIPTOR_CATALOG.map((entry) => [entry.provider, entry]),
+);
+const EXPECTED_IDS = [...REGISTRY.keys()].sort();
+const EXPECTED_BESPOKE_ABSENT = ['deepgram', 'heygen', 'pika', 'replicate'] as const;
 
 const JWT_SECRET = 'pm0001-phase4ag-test-jwt-secret-at-least-32-chars-long';
-const REPO_ROOT = path.resolve(import.meta.dir, '../../..');
-const GENERATED_FILE = path.join(
-  REPO_ROOT,
-  'libraries/nestjs-libraries/src/ai/defaults/studio-descriptor-fields.generated.ts',
-);
-
-function readGeneratedRegistry(): Record<string, { provider: string; tabs: any[] }> {
-  const source = fs.readFileSync(GENERATED_FILE, 'utf8');
-  const body = source.slice(source.indexOf('export const STUDIO_DESCRIPTOR_REGISTRY'))
-    .replace(/^export const STUDIO_DESCRIPTOR_REGISTRY: [^=]+=/, 'const STUDIO_DESCRIPTOR_REGISTRY =');
-  return new Function(`${body}; return STUDIO_DESCRIPTOR_REGISTRY;`)();
-}
-
-const metadataCache = new Map<string, { displayName: string; mediaCategories: string[] }>();
-function readMetadata(provider: string): { displayName: string; mediaCategories: string[] } {
-  const cached = metadataCache.get(provider);
-  if (cached) return cached;
-  const dir = fs.readdirSync(path.join(REPO_ROOT, 'libraries/providers'));
-  for (const folder of dir) {
-    const file = path.join(REPO_ROOT, 'libraries/providers', folder, 'src/v1/metadata.ts');
-    if (!fs.existsSync(file)) continue;
-    const s = fs.readFileSync(file, 'utf8');
-    if (s.match(/"id":\s*"([^"]+)"/)?.[1] !== provider) continue;
-    const domains = [...(s.match(/"domains":\s*\[([^\]]*)\]/s)?.[1] ?? '').matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-    if (!domains.includes('media')) continue;
-    const catBlock = s.match(/"mediaCategories":\s*\[([^\]]*)\]/s)?.[1] ?? '';
-    const result = {
-      displayName: s.match(/"displayName":\s*"([^"]+)"/)?.[1] ?? '',
-      mediaCategories: [...catBlock.matchAll(/"([^"]+)"/g)].map((m) => m[1]),
-    };
-    metadataCache.set(provider, result);
-    return result;
-  }
-  throw new Error(`missing generated metadata for ${provider}`);
-}
 
 let local: ReturnType<typeof createLocalDb>;
 let db: LocalDbClient;
@@ -57,15 +43,13 @@ function accessFromCookie(cookie: string): string {
 }
 async function register(email: string) {
   const res = await app.request('/auth/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password: 'SandiKuat123!' }),
   });
   return { cookie: cookiesFrom(res), userId: (await res.json()).data.user.id as string };
 }
 
 let user: Awaited<ReturnType<typeof register>>;
-let registry: Record<string, { provider: string; tabs: any[] }>;
 
 beforeAll(async () => {
   local = createLocalDb();
@@ -74,7 +58,6 @@ beforeAll(async () => {
   seedRbacCatalog(db);
   app = createApp({ db, jwtSecret: JWT_SECRET });
   user = await register('studio-catalog@contoh.id');
-  registry = readGeneratedRegistry();
 });
 
 afterAll(() => local.close());
@@ -83,20 +66,40 @@ function auth(cookie: string) {
   return { Authorization: `Bearer ${accessFromCookie(cookie)}` };
 }
 
+function expectedForCategory(category: string): string[] {
+  return EXPECTED_IDS.filter((id) => REGISTRY.get(id)!.mediaCategories.includes(category));
+}
+
 describe('Phase 4ag — studio descriptor catalog (read-only)', () => {
-  test('katalog cocok dengan registry generated aktual (jumlah, label, kategori, field)', async () => {
+  test('katalog cocok dengan modul statis runtime (34 studio, 71 tab, 398 field, bentuk field, 4 bespoke absen)', async () => {
+    expect(EXPECTED_IDS).toHaveLength(34);
+    expect(STUDIO_DESCRIPTOR_CATALOG.reduce((n, s) => n + s.tabs.length, 0)).toBe(71);
+    expect(STUDIO_DESCRIPTOR_CATALOG.reduce((n, s) => n + s.tabs.reduce((m, t) => m + t.fields.length, 0), 0)).toBe(398);
+
     const res = await app.request('/media/studios/catalog', { headers: auth(user.cookie) });
     expect(res.status).toBe(200);
     const body = (await res.json()).data;
-    const expectedIds = Object.keys(registry).sort();
-    expect(body.total).toBe(expectedIds.length);
-    expect(body.studios.map((s: any) => s.provider)).toEqual(expectedIds);
+    expect(body.total).toBe(EXPECTED_IDS.length);
+    expect(body.studios.map((s: any) => s.provider)).toEqual(EXPECTED_IDS);
 
     for (const studio of body.studios) {
-      const meta = readMetadata(studio.provider);
+      const meta = REGISTRY.get(studio.provider)!;
+      expect(meta).toBeDefined();
       expect(studio.displayName).toBe(meta.displayName);
       expect(studio.mediaCategories).toEqual(meta.mediaCategories);
-      expect(studio.tabs).toEqual(registry[studio.provider].tabs);
+      expect(studio.tabs).toEqual(meta.tabs);
+      for (const tab of studio.tabs) {
+        expect(['video', 'image', 'audio']).toContain(tab.operation);
+        for (const field of tab.fields) {
+          expect(Object.keys(field).sort()).toEqual(['name', 'type']);
+          expect(typeof field.name).toBe('string');
+          expect(typeof field.type).toBe('string');
+        }
+      }
+    }
+    for (const bespoke of EXPECTED_BESPOKE_ABSENT) {
+      expect(EXPECTED_IDS).not.toContain(bespoke);
+      expect(body.studios.some((s: any) => s.provider === bespoke)).toBe(false);
     }
     const serialized = JSON.stringify(body);
     for (const forbidden of ['apiKey', 'clientSecret', 'token', 'authorization', 'credentialFields']) {
@@ -105,32 +108,33 @@ describe('Phase 4ag — studio descriptor catalog (read-only)', () => {
   });
 
   test('detail studio cocok sumber; filter query/category/operation dari data sumber; Zod strict 400', async () => {
+    const klingMeta = REGISTRY.get('kling')!;
     const kling = (await (await app.request('/media/studios/catalog/kling', { headers: auth(user.cookie) })).json()).data;
     expect(kling).toMatchObject({
       provider: 'kling',
-      displayName: readMetadata('kling').displayName,
-      mediaCategories: readMetadata('kling').mediaCategories,
-      tabs: registry.kling.tabs,
+      displayName: klingMeta.displayName,
+      mediaCategories: klingMeta.mediaCategories,
+      tabs: klingMeta.tabs,
     });
     expect(JSON.stringify(kling)).not.toContain('apiKey');
 
     expect((await app.request('/media/studios/catalog/tidak-ada', { headers: auth(user.cookie) })).status).toBe(404);
     expect((await app.request('/media/studios/catalog/bad;id', { headers: auth(user.cookie) })).status).toBe(400);
 
-    // Filter ekspektasi dihitung dari registry + metadata sumber yang sama.
-    const category = readMetadata('kling').mediaCategories.find((c) => c === 'text-to-video')!;
+    // Filter ekspektasi dihitung dari modul statis runtime yang sama.
+    const category = klingMeta.mediaCategories.find((c) => c === 'text-to-video')!;
     const byCategory = (await (await app.request(`/media/studios/catalog?category=${category}`, { headers: auth(user.cookie) })).json()).data;
     expect(byCategory.studios.map((s: any) => s.provider).sort())
       .toEqual(expectedForCategory(category));
 
     const byOperation = (await (await app.request('/media/studios/catalog?operation=audio', { headers: auth(user.cookie) })).json()).data;
     expect(byOperation.studios.map((s: any) => s.provider).sort())
-      .toEqual(Object.keys(registry).filter((id) => registry[id].tabs.some((t) => t.operation === 'audio')).sort());
+      .toEqual(EXPECTED_IDS.filter((id) => REGISTRY.get(id)!.tabs.some((t) => t.operation === 'audio')));
 
     const byQuery = (await (await app.request('/media/studios/catalog?query=kling', { headers: auth(user.cookie) })).json()).data;
     expect(byQuery.studios.map((s: any) => s.provider))
-      .toEqual(Object.keys(registry).filter((id) =>
-        id.toLowerCase().includes('kling') || readMetadata(id).displayName.toLowerCase().includes('kling')).sort());
+      .toEqual(EXPECTED_IDS.filter((id) =>
+        id.toLowerCase().includes('kling') || REGISTRY.get(id)!.displayName.toLowerCase().includes('kling')));
 
     expect((await app.request('/media/studios/catalog?unknown=1', { headers: auth(user.cookie) })).status).toBe(400);
     expect((await app.request('/media/studios/catalog?operation=video&category=', { headers: auth(user.cookie) })).status).toBe(200);
@@ -154,9 +158,3 @@ describe('Phase 4ag — studio descriptor catalog (read-only)', () => {
     })).status).toBe(404);
   });
 });
-
-function expectedForCategory(category: string): string[] {
-  return Object.keys(registry)
-    .filter((id) => readMetadata(id).mediaCategories.includes(category))
-    .sort();
-}
