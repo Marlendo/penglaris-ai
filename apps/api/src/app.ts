@@ -23,6 +23,9 @@ import { createSettingsRoute } from './routes/settings';
 import { createEngagementRoute } from './routes/engagement';
 import { createShortLinkRoute } from './routes/shortlinks';
 import { createAiSettingsRoute } from './routes/ai-settings';
+import { createAiSuggestRoute } from './routes/ai-suggest';
+import type { AiCatalogEntry } from './lib/ai-provider-catalog';
+import type { SafeFetchDeps } from './lib/safe-fetch';
 import { createAiModelDefaultsRoute } from './routes/ai-model-defaults';
 import { createMediaDefaultsRoute } from './routes/media-defaults';
 import { createMediaProviderConfigRoute } from './routes/media-provider-configs';
@@ -84,6 +87,12 @@ export interface AppDependencies {
   g2MastodonConnectService?: G2MastodonConnectService;
   g2MisskeyConnectService?: G2MisskeyConnectService;
   facebookConnectService?: TwoStepOAuth2Service;
+  /** Pilot 4ax: injeksi test-only (transport/katalog/clock); produksi tidak menyetelnya. */
+  aiSuggestDeps?: {
+    egress?: SafeFetchDeps;
+    catalogMap?: ReadonlyMap<string, AiCatalogEntry>;
+    clock?: () => number;
+  };
 }
 
 export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
@@ -118,6 +127,10 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createEngagementRoute({ db, jwtSecret: deps.jwtSecret, webhookDispatcher }));
   app.route('/', createShortLinkRoute({ db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey }));
   app.route('/', createAiSettingsRoute({ db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey }));
+  // Satu instance service+limiter untuk seluruh request app (A9), dibuat di wiring.
+  app.route('/', createAiSuggestRoute({
+    db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey, ...deps.aiSuggestDeps,
+  }));
   app.route('/', createAiModelDefaultsRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createMediaDefaultsRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createMediaProviderConfigRoute({
