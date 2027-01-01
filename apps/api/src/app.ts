@@ -35,6 +35,7 @@ import { createAnnouncementsRoute } from './routes/announcements';
 import { createDesignRoute } from './routes/designs';
 import { createDesignBatchReadRoute } from './routes/design-batch-read';
 import { createStudioCatalogRoute } from './routes/studio-catalog';
+import { createStockImportRoute } from './routes/stock-import';
 import { createDesignTemplateRoute } from './routes/design-templates';
 import { createAutopostRoute } from './routes/autopost';
 import { createWebhookRoute } from './routes/webhooks';
@@ -51,6 +52,7 @@ import { AuthService } from './services/auth-service';
 import { OrganizationService } from './services/organization-service';
 import { WebhookDispatchService } from './services/webhook-dispatch-service';
 import { StockMediaService } from './services/stock-media-service';
+import { StockImportService } from './services/stock-import-service';
 
 export interface AppDependencies {
   db?: LocalDbClient;
@@ -59,6 +61,7 @@ export interface AppDependencies {
   notificationService?: NotificationService;
   webhookDispatcher?: WebhookDispatchService;
   stockMediaService?: StockMediaService;
+  stockImportService?: StockImportService;
 }
 
 export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
@@ -104,6 +107,7 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createAnnouncementsRoute({ db, jwtSecret: deps.jwtSecret }));
   // Batch read lebih dulu dari `/media/designs/:id` (4m) agar tidak tertangkap param dinamis.
   app.route('/', createStudioCatalogRoute({ db, jwtSecret: deps.jwtSecret }));
+  app.route('/', createStockImportRoute({ db, jwtSecret: deps.jwtSecret, service: deps.stockImportService }));
   app.route('/', createDesignBatchReadRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignTemplateRoute({ db, jwtSecret: deps.jwtSecret }));
