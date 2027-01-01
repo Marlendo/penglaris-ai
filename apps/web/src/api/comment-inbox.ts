@@ -2,16 +2,28 @@ import { apiRequest, ApiError } from './client';
 import { commentDateLabel, toCommentDisplay } from './engagement';
 
 /**
- * Kontrak TARGET PM (BE endpoint /comments belum terpasang; normalizer toleran):
- * - GET /comments?page=0&limit=20&unread=true|false (auth + X-Org-Id, RBAC comments:read)
+ * Kontrak BE 4r aktual (apps/api/src/routes/engagement.ts + services/engagement-service.ts:inbox):
+ * - GET /comments?page=0&limit=20&unread=true|false (auth + X-Org-Id, RBAC comments:read, tanpa billing)
  *   → { comments: [{ id, postId, postTitle, content, authorName, isMine, readByMe, createdAt }], total }
- * - Urutan terbaru dulu; `postTitle` boleh null (fallback ringkasan konten post bila field ada).
+ * - Urutan createdAt DESC; `postTitle` & `authorName` bisa null (profil author absen).
  * - TIDAK ada endpoint mark-read per komentar (read-state BE per-post).
  *
  * Ini inbox komentar INTERNAL lintas postingan, BUKAN inbox social comments legacy.
  */
 
 export const COMMENT_INBOX_LIMIT = 20;
+
+/** Bentuk baris BE 4r sebelum normalisasi: field nullable ditipe eksplisit. */
+export interface CommentInboxRaw {
+  id: string;
+  postId: string;
+  postTitle: string | null;
+  content: string;
+  authorName: string | null;
+  isMine: boolean;
+  readByMe: boolean;
+  createdAt: string;
+}
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)

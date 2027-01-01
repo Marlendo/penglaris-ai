@@ -105,6 +105,17 @@ describe('mapping tanpa id tampil selain href', () => {
     expect(noPost.postHref).toBeNull();
   });
 
+  test('authorName null dari BE → "Anggota tim" di normalizer & markup tabel', () => {
+    const page = normalizeCommentInboxPage(
+      { comments: [{ ...RAW_COMMENT, authorName: null, postTitle: null }], total: 1 },
+      0,
+    );
+    expect(page.items[0]?.authorName).toBe('Anggota tim');
+    const markup = renderContent({ status: 'ready', data: page });
+    expect(markup).toContain('Anggota tim');
+    expect(markup).not.toContain('user_secret');
+  });
+
   test('badge "Belum dibaca" tegas untuk readByMe=false, tidak ada bila true', () => {
     const unread = normalizeCommentInboxPage({ comments: [RAW_COMMENT], total: 1 }, 0);
     const read = normalizeCommentInboxPage(
