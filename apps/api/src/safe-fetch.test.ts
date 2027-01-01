@@ -238,18 +238,21 @@ describe('safeFetch (Bun port, semua fetch/DNS terinjeksi, tanpa network)', () =
   });
 
   test('SSRF_ALLOWED_PRIVATE_CIDRS dua arah + redirect lintas origin menghapus header kredensial', async () => {
-    const allowEnv = { SSRF_ALLOWED_PRIVATE_CIDRS: '127.0.0.1/32' };
+    const allowEnv = { SSRF_ALLOWED_PRIVATE_CIDRS: '127.0.0.1/32,::1/128' };
     const calls: string[] = [];
     const seenHeaders: Array<any> = [];
     const fetchImpl = (async (url: string, init: RequestInit) => {
       calls.push(url);
       seenHeaders.push(init.headers);
-      if (url.endsWith('/start')) return redirectResponse('http://127.0.0.1:4200/api');
+      if (url.endsWith('/start')) return redirectResponse('http://[::1]:4200/api');
       return okResponse('internal-ok');
     }) as unknown as typeof fetch;
-    const resolveImpl: ResolveImpl = async () => [{ address: '127.0.0.1', family: 4 }];
+    const resolveImpl: ResolveImpl = async (host) =>
+      host.includes(':')
+        ? [{ address: '::1', family: 6 }]
+        : [{ address: '127.0.0.1', family: 4 }];
 
-    const res = await safeFetch('http://localhost:4200/start', {
+    const res = await safeFetch('http://127.0.0.1:4200/start', {
       allowLoopbackHttp: true,
       headers: { 'x-api-key': 'secret', accept: 'application/json' },
     }, { fetchImpl, resolveImpl, env: allowEnv });
@@ -277,14 +280,14 @@ describe('safeFetch (Bun port, semua fetch/DNS terinjeksi, tanpa network)', () =
       }),
     ).rejects.toMatchObject({ code: 'BLOCKED_URL' });
 
-    // Entri CIDR malformed gagal saat parse (semantics legacy).
-    expect(() =>
+    // S5: error CIDR malformed menjadi SafeFetchError BLOCKED_URL generik.
+    await expect(
       safeFetch('https://api.provider.example/x', undefined, {
         fetchImpl,
         resolveImpl,
         env: { SSRF_ALLOWED_PRIVATE_CIDRS: 'bukan-ip/32' },
       }),
-    ).toThrow(/SSRF_ALLOWED_PRIVATE_CIDRS/);
+    ).rejects.toMatchObject({ code: 'BLOCKED_URL' });
   });
 
   test('opsi kustom dibuang sebelum fetchImpl; ipFamily diteruskan ke resolveImpl', async () => {

@@ -1,6 +1,7 @@
 import { applyMigrations, createLocalDb, seedRbacCatalog } from '@penglaris/db';
 import { createApp } from './app';
 import { getEncryptionKey } from './lib/config';
+import { getAllowedPrivateCidrs } from './lib/webhook-url';
 import { isJobsEnabled } from './lib/job-config';
 import { ChannelCredentialsService } from './services/channel-credentials-service';
 import { JobRunner } from './services/job-runner';
@@ -8,6 +9,8 @@ import { NotificationService } from './services/notification-service';
 
 // Fail-closed bila ENCRYPTION_KEY diset namun bukan 32 byte hex/base64 valid.
 if (process.env.ENCRYPTION_KEY) getEncryptionKey();
+// S3: fail-fast bila SSRF_ALLOWED_PRIVATE_CIDRS malformed — operator tahu saat startup.
+if (process.env.SSRF_ALLOWED_PRIVATE_CIDRS !== undefined) getAllowedPrivateCidrs();
 
 const port = Number(process.env.PORT ?? 3000);
 const { db, sqlite } = createLocalDb();

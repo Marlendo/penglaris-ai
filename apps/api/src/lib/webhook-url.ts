@@ -1,28 +1,34 @@
 import net from 'node:net';
 import { AppError } from '@penglaris/domain';
 
-/** Port dari libraries/nestjs-libraries/src/dtos/webhooks/webhook.url.validator.ts. */
+/** Port + hardening dari libraries/nestjs-libraries/src/dtos/webhooks/webhook.url.validator.ts. */
 
 let cachedKey: string | undefined;
 let cachedList: net.BlockList | null = null;
 
+/**
+ * S3/P1-4: cache HANYA ditulis setelah seluruh entri berhasil diparse.
+ * Kegagalan tidak pernah menghidupkan allowlist lama; panggilan berikutnya
+ * dengan env rusak yang sama diparse ulang dan tetap melempar.
+ */
 export function getAllowedPrivateCidrs(env: NodeJS.ProcessEnv = process.env): net.BlockList | null {
   const raw = env.SSRF_ALLOWED_PRIVATE_CIDRS ?? '';
   if (raw === cachedKey) return cachedList;
-  cachedKey = raw;
-  if (!raw.trim()) {
-    cachedList = null;
-    return null;
-  }
+
   const list = new net.BlockList();
   const errors: string[] = [];
   for (const entry of raw.split(',')) {
     const cidr = entry.trim();
     if (!cidr) continue;
-    const [addr, prefixStr] = cidr.split('/');
+    const parts = cidr.split('/');
+    if (parts.length > 2) {
+      errors.push('entri memiliki lebih dari satu pemisah /');
+      continue;
+    }
+    const [addr, prefixStr] = parts;
     const version = net.isIP(addr);
     if (!version) {
-      errors.push(`"${cidr}" bukan alamat IPv4/IPv6 valid`);
+      errors.push('alamat bukan IPv4/IPv6');
       continue;
     }
     const family = version === 4 ? 'ipv4' : 'ipv6';
@@ -31,22 +37,29 @@ export function getAllowedPrivateCidrs(env: NodeJS.ProcessEnv = process.env): ne
       if (prefixStr === undefined) {
         list.addAddress(addr, family);
       } else {
+        // S3: prefix wajib digit murni — menolak "10.0.0.0/" yang jadi /0.
+        if (!/^\d+$/.test(prefixStr)) {
+          errors.push('prefix bukan digit murni');
+          continue;
+        }
         const prefix = Number(prefixStr);
-        if (!Number.isInteger(prefix) || prefix < 0 || prefix > maxPrefix) {
-          errors.push(`"${cidr}" panjang prefix di luar 0-${maxPrefix}`);
+        if (prefix > maxPrefix) {
+          errors.push('prefix di luar rentang');
           continue;
         }
         list.addSubnet(addr, prefix, family);
       }
     } catch {
-      errors.push(`"${cidr}" tidak dapat diparse`);
+      errors.push('entri tidak dapat diparse');
     }
   }
   if (errors.length) {
-    throw new Error(`SSRF_ALLOWED_PRIVATE_CIDRS tidak valid: ${errors.join('; ')}`);
+    // Pesan generik: tidak membocorkan isi env/CIDR internal ke caller.
+    throw new Error('SSRF_ALLOWED_PRIVATE_CIDRS tidak valid');
   }
-  cachedList = list;
-  return list;
+  cachedKey = raw;
+  cachedList = raw.trim() ? list : null;
+  return cachedList;
 }
 
 /** WHATWG URL menormalkan ::ffff:127.0.0.1 menjadi ::ffff:7f00:1. */
@@ -82,8 +95,9 @@ export function isAllowedPrivateIp(ip: string, env: NodeJS.ProcessEnv = process.
 }
 
 export function isBlockedIPv4(ip: string): boolean {
-  const [a, b] = ip.split('.').map(Number);
-  if ([a, b].some((n) => Number.isNaN(n))) return true;
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  const [a, b, c] = parts;
   return (
     a === 0 || a === 10 || a === 127 ||
     (a === 169 && b === 254) ||
@@ -91,16 +105,79 @@ export function isBlockedIPv4(ip: string): boolean {
     (a === 192 && b === 168) ||
     (a === 100 && b >= 64 && b <= 127) ||
     (a === 198 && (b === 18 || b === 19)) ||
-    a >= 224
+    a >= 224 ||
+    // P2-3: rentang dokumentasi / IETF protocol assignments
+    (a === 192 && b === 0 && c === 0) ||
+    (a === 192 && b === 0 && c === 2) ||
+    (a === 198 && b === 51 && c === 100) ||
+    (a === 203 && b === 0 && c === 113)
   );
 }
 
+/** Parse hextet numerik 8×16-bit, termasuk akhir IPv4-embedded, fail-closed. */
+function parseIpv6Hextets(raw: string): number[] | null {
+  let ip = raw.toLowerCase().replace(/^\[|\]$/g, '');
+  if (ip.includes('%')) return null;
+  if (ip.includes('.')) {
+    const lastColon = ip.lastIndexOf(':');
+    if (lastColon < 0) return null;
+    const v4 = ip.slice(lastColon + 1);
+    const octets = v4.split('.');
+    if (octets.length !== 4 || octets.some((o) => !/^\d{1,3}$/.test(o))) return null;
+    const nums = octets.map(Number);
+    if (nums.some((n) => n > 255)) return null;
+    const hi = (nums[0] << 8) | nums[1];
+    const lo = (nums[2] << 8) | nums[3];
+    ip = `${ip.slice(0, lastColon + 1)}${hi.toString(16)}:${lo.toString(16)}`;
+  }
+  const halves = ip.split('::');
+  if (halves.length > 2) return null;
+  const parseGroup = (part: string): number[] | null => {
+    if (!part) return [];
+    const groups = part.split(':');
+    const out: number[] = [];
+    for (const group of groups) {
+      if (!/^[0-9a-f]{1,4}$/.test(group)) return null;
+      out.push(parseInt(group, 16));
+    }
+    return out;
+  };
+  const left = parseGroup(halves[0]);
+  const right = halves.length === 2 ? parseGroup(halves[1]) : [];
+  if (!left || !right) return null;
+  if (halves.length === 2) {
+    const missing = 8 - left.length - right.length;
+    if (missing < 1) return null;
+    return [...left, ...Array(missing).fill(0), ...right];
+  }
+  return left.length === 8 ? left : null;
+}
+
+/** P2-3/S6: klasifikasi numerik, bukan startsWith string. */
 export function isBlockedIPv6(ip: string): boolean {
-  const normalized = ip.toLowerCase();
+  const h = parseIpv6Hextets(ip);
+  if (!h) return true;
+  const [h0, h1, h2, h3, h4, h5, h6, h7] = h;
+  const allZeroPrefix80 = h0 === 0 && h1 === 0 && h2 === 0 && h3 === 0 && h4 === 0;
+  if (allZeroPrefix80 && h5 === 0 && h6 === 0 && (h7 === 0 || h7 === 1)) return true; // ::, ::1
+
+  // ::ffff:0:0/96, ::/96 (termasuk ::7f00:1), 64:ff9b::/96 & 64:ff9b:1::/48 (NAT64)
+  const v4Mapped = allZeroPrefix80 && h5 === 0xffff;
+  const v4Compatible = allZeroPrefix80 && h5 === 0;
+  const nat64WellKnown = h0 === 0x0064 && h1 === 0xff9b && h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0;
+  const nat64Local = h0 === 0x0064 && h1 === 0xff9b && h2 === 0x0001;
+  if (v4Mapped || v4Compatible || nat64WellKnown || nat64Local) {
+    const v4 = `${(h6 >> 8) & 255}.${h6 & 255}.${(h7 >> 8) & 255}.${h7 & 255}`;
+    return isBlockedIPv4(v4);
+  }
+
   return (
-    normalized === '::1' || normalized === '::' ||
-    normalized.startsWith('fe80:') || normalized.startsWith('fc') ||
-    normalized.startsWith('fd') || normalized.startsWith('ff')
+    (h0 & 0xffc0) === 0xfe80 || // fe80::/10 link-local (termasuk febf::)
+    (h0 & 0xffc0) === 0xfec0 || // fec0::/10 site-local
+    (h0 & 0xfe00) === 0xfc00 || // fc00::/7 ULA
+    (h0 & 0xff00) === 0xff00 || // ff00::/8 multicast
+    (h0 === 0x0100 && h1 === 0 && h2 === 0 && h3 === 0) || // 100::/64 discard
+    (h0 === 0x2001 && h1 === 0x0db8) // 2001:db8::/32 dokumentasi
   );
 }
 
@@ -121,11 +198,14 @@ export interface UrlShapeOptions {
   allowHttp?: boolean;
 }
 
+const LOOPBACK_NAMES = ['localhost', '127.0.0.1', '::1', 'host.docker.internal'];
+
 /**
  * Validasi bentuk URL tanpa DNS: skema http/https (default HTTPS), tanpa
- * kredensial inline, menolak literal IP privat/loopback/link-local kecuali
- * masuk SSRF_ALLOWED_PRIVATE_CIDRS. `allowLoopbackHttp` membuka http: hanya
- * untuk loopback (padanan webhook.url.validator.ts:118-126).
+ * kredensial inline, menolak literal IP privat/loopback/link-local/reserved
+ * kecuali masuk SSRF_ALLOWED_PRIVATE_CIDRS. `allowLoopbackHttp` membuka http:
+ * hanya untuk loopback (padanan webhook.url.validator.ts:118-126).
+ * S6/P1-5: menolak host.docker.internal, localhost. dan *.localhost.
  */
 export function assertSafeUrlShape(
   raw: string,
@@ -141,16 +221,20 @@ export function assertSafeUrlShape(
   } catch {
     throw new AppError(400, 'VALIDATION_ERROR', 'URL tidak valid.');
   }
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  const loopback = ['localhost', '127.0.0.1', '::1', 'host.docker.internal'].includes(host);
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  const loopback = LOOPBACK_NAMES.includes(host);
+  const forbiddenName =
+    host === 'localhost' || host === 'host.docker.internal' || host.endsWith('.localhost');
   const allowHttp =
     options.allowHttp === true || (options.allowLoopbackHttp === true && loopback);
-  if ((parsed.protocol !== 'https:' && !(allowHttp && parsed.protocol === 'http:')) ||
-      parsed.username || parsed.password || !host) {
+  if (
+    (parsed.protocol !== 'https:' && !(allowHttp && parsed.protocol === 'http:')) ||
+    parsed.username ||
+    parsed.password ||
+    !host ||
+    forbiddenName
+  ) {
     throw new AppError(400, 'VALIDATION_ERROR', 'URL harus HTTPS publik tanpa kredensial.');
-  }
-  if (host === 'localhost' && !allowHttp) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'URL tidak boleh mengarah ke host lokal.');
   }
   const literal = net.isIP(host);
   if (literal && isBlockedIp(host, env)) {
