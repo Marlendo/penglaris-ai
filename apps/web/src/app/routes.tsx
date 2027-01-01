@@ -14,6 +14,8 @@ import { CampaignsPage } from '../pages/CampaignsPage';
 import { CampaignDetailPage } from '../pages/CampaignDetailPage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { SetsContentPage } from '../pages/SetsContentPage';
+import { DesignerDetailPage } from '../pages/DesignerDetailPage';
+import { DesignerListPage } from '../pages/DesignerListPage';
 import { AiSettingsPage } from '../pages/AiSettingsPage';
 import { ShortlinksSettingsPage } from '../pages/ShortlinksSettingsPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
@@ -62,6 +64,8 @@ export const routeObjects: RouteObject[] = [
       { path: 'posts', element: <PostsPage /> },
       { path: 'posts/post/:id', element: <PostDetailPage /> },
       { path: 'media', element: <MediaPage /> },
+      { path: 'media/designer', element: <DesignerListPage /> },
+      { path: 'media/designer/view', element: <DesignerDetailPage /> },
       { path: 'campaigns', element: <CampaignsPage /> },
       { path: 'campaigns/:id', element: <CampaignDetailPage /> },
       { path: 'notifications', element: <NotificationsPage /> },
