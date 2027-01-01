@@ -4,6 +4,7 @@ import { getEncryptionKey } from './lib/config';
 import { getAllowedPrivateCidrs } from './lib/webhook-url';
 import { isJobsEnabled } from './lib/job-config';
 import { ChannelCredentialsService } from './services/channel-credentials-service';
+import { TumblrPublisher } from './services/tumblr-publisher';
 import { JobRunner } from './services/job-runner';
 import { NotificationService } from './services/notification-service';
 import { WebhookDispatchService } from './services/webhook-dispatch-service';
@@ -24,11 +25,15 @@ const notificationService = new NotificationService(db);
 const webhookDispatcher = new WebhookDispatchService(db, process.env.JWT_SECRET);
 const app = createApp({ db, notificationService, webhookDispatcher });
 
+// Publisher produksi Tumblr teks-saja: TANPA fetchImpl/resolveImpl (S7/P1-3).
+const credentialsService = new ChannelCredentialsService(db, process.env.ENCRYPTION_KEY);
+const publisher = new TumblrPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY, credentialsService });
 const runner = new JobRunner({
   db,
   notificationService,
-  credentialsService: new ChannelCredentialsService(db),
+  credentialsService,
   webhookDispatcher,
+  publisher,
 });
 if (isJobsEnabled()) runner.start();
 

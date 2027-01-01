@@ -274,7 +274,7 @@ describe('Phase 4q — pemicu (job-runner & comment)', () => {
       publisher: {
         publish: async (post: typeof posts.$inferSelect) => {
           if (post.id === failId) throw new Error('provider gagal');
-          return { releaseURL: 'https://social.example/p/1' };
+          return { releaseURL: 'https://social.example/p/1', externalId: 'ext-q-1' };
         },
       } as any,
       enabled: false,

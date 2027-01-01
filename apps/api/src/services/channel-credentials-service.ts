@@ -185,6 +185,54 @@ export class ChannelCredentialsService {
   }
 
   /**
+   * SERVER-SIDE ONLY — resolusi config OAuth BYO per-org untuk pilot Tumblr
+   * (security P1-2, SA §3.2). Scoped `(id, organizationId, identifier, enabled)`
+   * tanpa fallback by-identifier maupun env (Tumblr tidak ada di peta env).
+   * Mengembalikan clientId/clientSecret terdekripsi hanya ke pemanggil internal.
+   */
+  async resolveOrgOAuthConfig(
+    orgId: string,
+    configId: string,
+    identifier: string,
+  ): Promise<{
+    configId: string;
+    clientId: string;
+    clientSecret: string;
+    redirectUri: string | null;
+    scopes: string | null;
+    version: string;
+  }> {
+    const config = this.db
+      .select()
+      .from(orgProviderConfigurations)
+      .where(
+        and(
+          eq(orgProviderConfigurations.id, configId),
+          eq(orgProviderConfigurations.organizationId, orgId),
+          eq(orgProviderConfigurations.identifier, identifier),
+          eq(orgProviderConfigurations.enabled, true),
+        ),
+      )
+      .get();
+    if (!config || !config.clientId || !config.clientSecret) {
+      throw new AppError(409, 'CONFLICT', 'Konfigurasi channel belum tersedia.');
+    }
+    const clientId = await decryptSecret(config.clientId, this.encryptionKey);
+    const clientSecret = await decryptSecret(config.clientSecret, this.encryptionKey);
+    if (!clientId || !clientSecret) {
+      throw new AppError(409, 'CONFLICT', 'Konfigurasi channel belum tersedia.');
+    }
+    return {
+      configId: config.id,
+      clientId,
+      clientSecret,
+      redirectUri: config.redirectUri,
+      scopes: config.scopes,
+      version: config.version,
+    };
+  }
+
+  /**
    * SERVER-SIDE ONLY — tidak diekspos sebagai endpoint publik.
    * Urutan resolusi (integration.manager.ts:357-398):
    * config per-org yang terikat eksplisit (providerConfigId) menang;

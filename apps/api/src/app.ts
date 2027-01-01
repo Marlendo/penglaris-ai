@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { InMemoryCacheStore, type CacheStore } from '@penglaris/domain';
 import { createLocalDb, type LocalDbClient } from '@penglaris/db';
 import { failure, type AppContext } from './lib/envelope';
 import type { AppEnv } from './lib/context';
@@ -36,6 +37,7 @@ import { createDesignRoute } from './routes/designs';
 import { createDesignBatchReadRoute } from './routes/design-batch-read';
 import { createStudioCatalogRoute } from './routes/studio-catalog';
 import { createStockImportRoute } from './routes/stock-import';
+import { createTumblrOAuthRoute } from './routes/tumblr-oauth';
 import { createDesignTemplateRoute } from './routes/design-templates';
 import { createAutopostRoute } from './routes/autopost';
 import { createWebhookRoute } from './routes/webhooks';
@@ -53,6 +55,9 @@ import { OrganizationService } from './services/organization-service';
 import { WebhookDispatchService } from './services/webhook-dispatch-service';
 import { StockMediaService } from './services/stock-media-service';
 import { StockImportService } from './services/stock-import-service';
+import { ChannelCredentialsService } from './services/channel-credentials-service';
+import { IntegrationService } from './services/integration-service';
+import { TumblrOAuthService } from './services/tumblr-oauth-service';
 
 export interface AppDependencies {
   db?: LocalDbClient;
@@ -62,10 +67,14 @@ export interface AppDependencies {
   webhookDispatcher?: WebhookDispatchService;
   stockMediaService?: StockMediaService;
   stockImportService?: StockImportService;
+  cacheStore?: CacheStore;
+  tumblrOAuthService?: TumblrOAuthService;
 }
 
 export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   const db: LocalDbClient = deps.db ?? createLocalDb().db;
+  // Satu instance CacheStore bersama untuk seluruh request aplikasi (P1-1c).
+  const cacheStore: CacheStore = deps.cacheStore ?? new InMemoryCacheStore();
   const app = new Hono<AppEnv>();
 
   app.use('*', requestIdMiddleware);
@@ -108,6 +117,12 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   // Batch read lebih dulu dari `/media/designs/:id` (4m) agar tidak tertangkap param dinamis.
   app.route('/', createStudioCatalogRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createStockImportRoute({ db, jwtSecret: deps.jwtSecret, service: deps.stockImportService }));
+  const tumblrOAuthService = deps.tumblrOAuthService ?? new TumblrOAuthService({
+    credentials: new ChannelCredentialsService(db, deps.encryptionKey),
+    integrations: new IntegrationService(db, deps.encryptionKey),
+    cache: cacheStore,
+  });
+  app.route('/', createTumblrOAuthRoute({ db, jwtSecret: deps.jwtSecret, service: tumblrOAuthService }));
   app.route('/', createDesignBatchReadRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createDesignTemplateRoute({ db, jwtSecret: deps.jwtSecret }));

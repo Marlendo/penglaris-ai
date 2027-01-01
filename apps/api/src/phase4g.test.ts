@@ -242,7 +242,7 @@ describe('Phase 4g — in-process job runner & publisher', () => {
       async publish() {
         calls += 1;
         await new Promise((resolve) => setTimeout(resolve, 10));
-        return {};
+        return { releaseURL: 'https://contoh.id/post/claim', externalId: 'claim-1' };
       },
     };
     const runner = new JobRunner({ db, notificationService, credentialsService, publisher });

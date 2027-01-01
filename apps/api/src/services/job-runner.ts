@@ -126,12 +126,29 @@ export class JobRunner {
       }
       const credentials = await this.credentials.resolveChannelCredentials(post.organizationId, integration.id);
       const result = await this.publisher.publish(post, integration, credentials);
+      // P1-5: bukti eksternal wajib ada SEBELUM UPDATE apa pun. Tanpa bukti
+      // jatuh ke jalur ERROR yang sama (bukan PUBLISHED tanpa releaseURL).
+      const releaseURL = result.releaseURL;
+      const externalId = result.externalId;
+      let validHttps = false;
+      if (releaseURL) {
+        try {
+          validHttps = new URL(releaseURL).protocol === 'https:';
+        } catch {
+          validHttps = false;
+        }
+      }
+      if (!validHttps || !releaseURL || !externalId) {
+        throw new PublisherUnavailableError('Bukti publikasi tidak lengkap dari provider.');
+      }
+      // Satu UPDATE atomik: state + releaseURL + releaseId + error=null.
       const now = new Date();
       const updated = this.db
         .update(posts)
         .set({
           state: 'PUBLISHED',
-          ...(result.releaseURL ? { releaseURL: result.releaseURL } : {}),
+          releaseURL,
+          releaseId: externalId,
           error: null,
           updatedAt: now,
         })
