@@ -1,8 +1,76 @@
 import type { SVGProps } from 'react';
+import clsx from 'clsx';
 
 export type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
-export function BrandMark({ size = 32, ...props }: IconProps) {
+/** Subset ikon bespoke yang dipakai komponen UI bersama termigrasi. */
+export const ChevronDownIcon: React.FC<IconProps & { rotated?: boolean }> = ({
+  size = 20,
+  className,
+  rotated,
+  ...props
+}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 20 20"
+    fill="none"
+    className={clsx(rotated && 'rotate-180', 'transition-transform', className)}
+    aria-hidden="true"
+    {...props}
+  >
+    <path
+      d="M5 7.5L10 12.5L15 7.5"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const ChevronUpIcon: React.FC<IconProps> = ({ size = 20, ...props }) => (
+  <ChevronDownIcon size={size} rotated {...props} />
+);
+
+export const ChevronLeftIcon: React.FC<IconProps> = ({ size = 20, ...props }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 20 20"
+    fill="none"
+    aria-hidden="true"
+    {...props}
+  >
+    <path
+      d="M12.5 5L7 10L12.5 15"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const ChevronRightIcon: React.FC<IconProps> = ({ size = 20, ...props }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 20 20"
+    fill="none"
+    aria-hidden="true"
+    {...props}
+  >
+    <path
+      d="M7.5 5L13 10L7.5 15"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+export function BrandMark({ size = 32, ...props }) {
   return (
     <svg
       width={size}
@@ -27,7 +95,7 @@ export function BrandMark({ size = 32, ...props }: IconProps) {
   );
 }
 
-export function CalendarIcon({ size = 20, ...props }: IconProps) {
+export function CalendarIcon({ size = 20, ...props }) {
   return (
     <svg
       width={size}
@@ -48,7 +116,7 @@ export function CalendarIcon({ size = 20, ...props }: IconProps) {
   );
 }
 
-export function ChannelsIcon({ size = 20, ...props }: IconProps) {
+export function ChannelsIcon({ size = 20, ...props }) {
   return (
     <svg
       width={size}
@@ -70,7 +138,7 @@ export function ChannelsIcon({ size = 20, ...props }: IconProps) {
   );
 }
 
-export function TeamIcon({ size = 20, ...props }: IconProps) {
+export function TeamIcon({ size = 20, ...props }) {
   return (
     <svg
       width={size}
@@ -91,7 +159,7 @@ export function TeamIcon({ size = 20, ...props }: IconProps) {
   );
 }
 
-export function SunIcon({ size = 18, ...props }: IconProps) {
+export function SunIcon({ size = 18, ...props }) {
   return (
     <svg
       width={size}
@@ -111,7 +179,7 @@ export function SunIcon({ size = 18, ...props }: IconProps) {
   );
 }
 
-export function MoonIcon({ size = 18, ...props }: IconProps) {
+export function MoonIcon({ size = 18, ...props }) {
   return (
     <svg
       width={size}

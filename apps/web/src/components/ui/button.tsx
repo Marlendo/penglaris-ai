@@ -1,5 +1,8 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router';
+
+/** Button kanonik berasal dari library bersama yang sudah dimigrasi. */
+export { Button } from './form/button';
 
 type Variant = 'primary' | 'secondary';
 
@@ -9,38 +12,15 @@ const BASE =
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-brand text-white hover:bg-brand-ink',
   secondary:
-    'border border-line bg-panel text-ink hover:bg-hover dark:text-ink',
+    'border border-line bg-panel text-ink hover:bg-hover',
 };
-
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: Variant;
-  children: ReactNode;
-}
-
-export function Button({
-  variant = 'primary',
-  className = '',
-  children,
-  ...props
-}: ButtonProps) {
-  return (
-    <button className={`${BASE} ${VARIANTS[variant]} ${className}`} {...props}>
-      {children}
-    </button>
-  );
-}
-
-interface LinkButtonProps extends LinkProps {
-  variant?: Variant;
-  children: ReactNode;
-}
 
 export function LinkButton({
   variant = 'primary',
   className = '',
   children,
   ...props
-}: LinkButtonProps) {
+}: LinkProps & { variant?: Variant; children: ReactNode }) {
   return (
     <Link className={`${BASE} ${VARIANTS[variant]} ${className}`} {...props}>
       {children}
