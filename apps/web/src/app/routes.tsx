@@ -14,6 +14,7 @@ import { CampaignsPage } from '../pages/CampaignsPage';
 import { CampaignDetailPage } from '../pages/CampaignDetailPage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { SetsContentPage } from '../pages/SetsContentPage';
+import { AiSettingsPage } from '../pages/AiSettingsPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { NotificationPreferencesPage } from '../pages/NotificationPreferencesPage';
 import { PostsPage } from '../pages/PostsPage';
@@ -68,6 +69,8 @@ export const routeObjects: RouteObject[] = [
       { path: 'settings/team', element: <SettingsPage initialTab="team" /> },
       { path: 'settings/subscription', element: <SettingsPage initialTab="subscription" /> },
       { path: 'settings/content/sets', element: <SetsContentPage /> },
+      { path: 'settings/ai', element: <AiSettingsPage /> },
+      { path: 'settings/ai/llm-providers', element: <AiSettingsPage /> },
       { path: 'settings/channels', element: <ChannelsPage /> },
       { path: 'organizations', element: <OrganizationsPage /> },
     ],
