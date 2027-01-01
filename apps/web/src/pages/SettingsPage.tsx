@@ -671,6 +671,24 @@ export function SettingsPage({ initialTab = 'profile' }: { initialTab?: Settings
           Penyimpanan
         </Link>
         <Link
+          to="/settings/comms"
+          className="inline-flex min-h-11 items-center rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink-muted hover:bg-hover hover:text-ink"
+        >
+          Penghubung pesan
+        </Link>
+        <Link
+          to="/settings/vpn"
+          className="inline-flex min-h-11 items-center rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink-muted hover:bg-hover hover:text-ink"
+        >
+          VPN
+        </Link>
+        <Link
+          to="/settings/content/content-packs"
+          className="inline-flex min-h-11 items-center rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink-muted hover:bg-hover hover:text-ink"
+        >
+          Paket konten
+        </Link>
+        <Link
           to="/settings/storage/audit"
           className="inline-flex min-h-11 items-center rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink-muted hover:bg-hover hover:text-ink"
         >

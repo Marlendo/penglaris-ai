@@ -20,6 +20,9 @@ import { WebhooksSettingsPage } from '../pages/WebhooksSettingsPage';
 import { StorageAuditPage } from '../pages/StorageAuditPage';
 import { StorageSettingsPage } from '../pages/StorageSettingsPage';
 import { StorageProvidersPage } from '../pages/StorageProvidersPage';
+import { CommsSettingsPage } from '../pages/CommsSettingsPage';
+import { VpnSettingsPage } from '../pages/VpnSettingsPage';
+import { ContentPackSettingsPage } from '../pages/ContentPackSettingsPage';
 import { CommentsPage } from '../pages/CommentsPage';
 import { BroadcastSettingsPage } from '../pages/BroadcastSettingsPage';
 import { DevelopersHubPage } from '../pages/DevelopersHubPage';
@@ -106,6 +109,9 @@ export const routeObjects: RouteObject[] = [
       { path: 'settings/webhooks', element: <WebhooksSettingsPage /> },
       { path: 'settings/storage', element: <StorageSettingsPage /> },
       { path: 'settings/storage/providers', element: <StorageProvidersPage /> },
+      { path: 'settings/comms', element: <CommsSettingsPage /> },
+      { path: 'settings/vpn', element: <VpnSettingsPage /> },
+      { path: 'settings/content/content-packs', element: <ContentPackSettingsPage /> },
       { path: 'settings/storage/audit', element: <StorageAuditPage /> },
       { path: 'settings/broadcast', element: <BroadcastSettingsPage /> },
       { path: 'settings/developers', element: <DevelopersHubPage /> },
