@@ -29,9 +29,15 @@ Mengubah platform dari Next.js + NestJS + pnpm + Prisma/Postgres/Redis menjadi:
 
 Kode asal repo ini berlisensi **AGPL-3.0** (`LICENSE`, `CCLA.md`, `ICLA.md`). Menghapus file license **tidak menghapus kewajiban hukum** bila kode turunan AGPL didistribusikan/dijalankan sebagai layanan jaringan — penghapusan semata berisiko pelanggaran lisensi dan klaim atribusi.
 
-**Keputusan PM (dijalankan otonom, dicatat eksplisit):**
-- File `LICENSE`, `CCLA.md`, `ICLA.md` **tidak dihapus diam-diam di phase awal**. Pada phase rebrand (Phase 8), PM akan: (a) mengganti branding produk ke Penglaris AI, (b) mempertahankan notice lisensi pihak ketiga untuk kode yang jelas berasal dari upstream AGPL, dan mencatat bahwa produk hasil refactor diperlakukan sebagai karya turunan. Penghapusan total notice lisensi hanya dilakukan bila human selaku pemilik repo menyatakan tertulis kepemilikan penuh atas seluruh kode asal — sampai itu ada, notice dipertahankan (ini satu-satunya hal yang tidak bisa diputuskan PM secara hukum).
-- Referensi brand "Postmill" di teks produk diganti ke Penglaris AI; atribusi lisensi bukan branding produk sehingga tidak ikut diganti.
+**Keputusan PM (dijalankan otonom, dicatat eksplisit; diperbarui atas pernyataan pemilik):**
+- **SUPERSEDED oleh pernyataan tertulis pemilik repo (sesi ini): produk hasil full refactor adalah milik penuh project ini karena kode dan arsitekturnya sudah berbeda total dari aslinya.** Syarat pada keputusan awal (“hanya bila pemilik menyatakan tertulis kepemilikan penuh”) dengan demikian TERPENUHI menurut catatan PM. Konsekuensi yang dikunci: **file lisensi asal (`LICENSE`, `CCLA.md`, `ICLA.md`) dan `CLAUDE.md` dihapus pada Phase 8**, bersama penghapusan kode/config existing lama (checklist terverifikasi di bawah). PM tidak memberikan nasihat hukum; keputusan kepemilikan adalah pernyataan pemilik dan dicatat sebagai dasar eksekusi — penghapusan dijalankan oleh dev agent sebagai tugas terdelegasi dengan verifikasi, bukan `rm` sepihak PM di tengah phase berjalan.
+- Referensi brand "Postmill" di teks produk diganti ke Penglaris AI (Phase 8); setelah penghapusan total, tidak ada notice/atribusi asal yang dipertahankan.
+- **Checklist penghapusan total (inventaris terverifikasi PM dari filesystem, belum dieksekusi — eksekusi di Phase 6/7/8 setelah gate paritas hijau per fase, sesuai aturan no-big-bang):**
+  - Lisensi/dokumen asal: `LICENSE`, `CCLA.md`, `ICLA.md`, `CLAUDE.md`.
+  - Kode existing: `apps/frontend` (Next.js), `apps/backend` (NestJS), `apps/extension`, `apps/commands`, `apps/sdk`, `libraries/nestjs-libraries`, `libraries/providers`, `libraries/helpers`, `libraries/react-shared-libraries` (setelah komponen termigrasi di `packages/ui`/`apps/web` terbukti mandiri), `tools/`, `e2e/` (suite Playwright lama).
+  - Config Docker existing: `Dockerfile`, `docker-compose.yaml`, `.dockerignore`, seluruh `docker/` (Containerfile.render, Dockerfile.dev*, docker-compose.dev*, entrypoint/nginx scripts). Docker untuk stack baru adalah keputusan fase terpisah (ditunda; Phase 9 Cloudflare) — penghapusan ini menyangkut artefak Docker lama, bukan larangan Docker baru kelak.
+  - Config root lama: `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `openapi.yml` (lama), `eslint.config.mjs`/`tsconfig*.json` root lama bila digantikan konfigurasi Bun baru, `i18n.json` lama bila tidak dipakai stack baru.
+  - Gate sebelum hapus per folder: `grep` membuktikan nol referensi dari `apps/web`, `apps/api`, `packages/**` ke folder tersebut; build+test stack baru hijau; tidak ada proses berjalan yang memakainya.
 
 ## Pecahan Phase (berurutan, tiap phase selesai = gate hijau + commit)
 
@@ -63,17 +69,18 @@ Gate per area: build Vite hijau, screenshot desktop+mobile, 4 state (loading/emp
 
 ### Phase 6 — Cutover data dev & pembersihan backend lama
 - Migrasi data dev dari Postgres existing → SQLite/Drizzle (script sekali jalan di `tools/` lokal, bukan menyentuh production).
-- Hapus: `apps/backend`, `libraries/nestjs-libraries` (setelah semua domain pindah), file Prisma, `openapi.yml` lama diganti generate dari Hono OpenAPI bila dipakai.
+- Hapus: `apps/backend`, `libraries/nestjs-libraries`, `libraries/providers` (setelah semua domain pindah), file Prisma, `openapi.yml` lama diganti generate dari Hono OpenAPI bila dipakai.
 - Gate: tidak ada referensi import ke folder lama dari code baru (`grep` bersih).
 
-### Phase 7 — Pembersihan FE lama & tooling
-- Hapus `apps/frontend` Next (`next.config`, `instrumentation`, `proxy.ts`, `.next`), Vitest config lama → `bun test`, ESLint disesuaikan (flat config root dipertahankan bila kompatibel).
-- Gate: `grep -r "from 'next"` dan `@nestjs` di seluruh repo (di luar `plan/` & arsip catatan) = 0.
+### Phase 7 — Pembersihan FE lama, tooling & config Docker existing
+- Hapus `apps/frontend` Next (`next.config`, `instrumentation`, `proxy.ts`, `.next`), `apps/extension`, `apps/commands`, `apps/sdk`, `libraries/helpers`, `libraries/react-shared-libraries` (setelah migrasi komponen terbukti mandiri), `tools/`, `e2e/`, Vitest config lama → `bun test`, ESLint disesuaikan (flat config root dipertahankan bila kompatibel), config root pnpm lama (`pnpm-lock.yaml`, `pnpm-workspace.yaml`).
+- Hapus config Docker existing: `Dockerfile`, `docker-compose.yaml`, `.dockerignore`, seluruh `docker/`.
+- Gate: `grep -r "from 'next"` dan `@nestjs` di seluruh repo (di luar `plan/` & arsip catatan) = 0; tidak ada referensi ke path yang dihapus dari stack baru.
 
-### Phase 8 — Rebrand Penglaris AI + license handling
+### Phase 8 — Rebrand Penglaris AI + penghapusan lisensi asal
 - Ganti brand tampil (title, logo text, copy, nama package workspace baru), nama env prefix bila ada (`NEXT_PUBLIC_*` → `VITE_*` sudah di phase FE; sisanya diselaraskan).
-- License: ikuti keputusan section Risiko License (notice upstream dipertahankan; branding produk diganti).
-- Gate: `grep -ri "Postmill"` hanya menyisakan notice lisensi/atribusi yang disengaja + folder `plan/` historis.
+- Hapus file lisensi/dokumen asal: `LICENSE`, `CCLA.md`, `ICLA.md`, `CLAUDE.md` — berdasarkan pernyataan kepemilikan penuh pemilik repo (section Risiko License di atas).
+- Gate: file-file tersebut tidak ada di tree; `grep -ri "Postmill"` di luar `plan/` historis = 0.
 
 ### Phase 9 — Target Cloudflare (setelah lokal/Bun stabil)
 - `wrangler` config: BE Hono → Worker, FE → Pages/static assets, DB → D1 (migrasi Drizzle apply ke D1), cache → KV (`CacheStore` binding KV), jobs → Queues/Cron bila fungsi terjadwal membutuhkannya, storage file → R2.
@@ -197,3 +204,4 @@ Gate per area: build Vite hijau, screenshot desktop+mobile, 4 state (loading/emp
 - Phase 5 halaman autopost berjalan (FE): `/settings/autopost` mengikuti kontrak 4n dengan banner jujur “otomatisasi belum berjalan”.
 - Phase 5 halaman autopost (selesai): `/settings/autopost` — CRUD + toggle flag dengan banner eksekusi-belum-berjalan yang selalu tampil (termasuk saat fetch gagal), label opsi boolean netral di bawah legenda “Opsi tersimpan”, `lastUrl` tidak diekspos; commit e9bede29 terverifikasi PM (test 170 pass, smoke FE↔BE oleh FE lulus).
 - Phase 5 halaman billing berjalan (FE): panel status langganan dari endpoint 4h, tanpa checkout; `/billing/lifetime` tidak dipasang tanpa dasar data.
+- Instruksi pemilik (sesi ini): pastikan lisensi, kode existing, dan seluruh config existing termasuk Docker dihapus karena produk hasil full refactor adalah milik penuh project. PM mencatat syarat keputusan lisensi awal TERPENUHI oleh pernyataan tertulis pemilik itu; checklist inventaris terverifikasi filesystem (LICENSE/CCLA/ICLA/CLAUDE, apps frontend+backend+extension+commands+sdk, libraries lama, tools, e2e, Dockerfile+docker-compose+.dockerignore+docker/, config root pnpm lama) dikunci di section Risiko License dan dieksekusi sebagai tugas terdelegasi pada Phase 6/7/8 dengan gerbang grep-nol-referensi + build/test hijau per folder — bukan penghapusan sepihak di tengah phase BE/FE yang sedang berjalan.
