@@ -62,7 +62,8 @@ const ERROR_MAP: Record<string, MappedError> = {
     kind: 'server',
   },
   CONFLICT: {
-    message: 'Data dengan identitas ini sudah ada. Gunakan nama atau identitas lain.',
+    message:
+      'Perubahan ini bertentangan dengan aturan organisasi, misalnya harus ada setidaknya satu pemilik aktif.',
     kind: 'validation',
   },
   INVALID_INPUT: {
@@ -238,6 +239,14 @@ export function readCookie(name: string): string | undefined {
   return match ? decodeURIComponent(match.slice(name.length + 1)) : undefined;
 }
 
+/** Penunjuk org aktif dari OrgProvider (bukan store data kedua). */
+export const ORG_HEADER_NAME = 'X-Org-Id';
+let activeOrgId: string | null = null;
+
+export function setActiveOrgHeader(id: string | null): void {
+  activeOrgId = id;
+}
+
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
@@ -251,6 +260,7 @@ export async function apiRequest<T>(
   const headers: Record<string, string> = {
     Accept: 'application/json',
   };
+  if (activeOrgId) headers[ORG_HEADER_NAME] = activeOrgId;
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (method !== 'GET') {
     const csrf = readCookie(CSRF_COOKIE_NAME);
@@ -288,6 +298,7 @@ export async function apiRequest<T>(
  */
 export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
+  if (activeOrgId) headers[ORG_HEADER_NAME] = activeOrgId;
   const csrf = readCookie(CSRF_COOKIE_NAME);
   if (csrf) headers[CSRF_HEADER_NAME] = csrf;
 

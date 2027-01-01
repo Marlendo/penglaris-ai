@@ -7,19 +7,17 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ApiError } from '../api/client';
-import {
-  orgApi,
-  type OrganizationDisplay,
-} from '../api/organizations';
+import { ApiError, setActiveOrgHeader } from '../api/client';
+import { orgApi, type Organization } from '../api/organizations';
 import { useMe } from './AuthProvider';
 
 export type OrgStatus = 'loading' | 'ready' | 'empty' | 'error';
 
 interface OrgContextValue {
   status: OrgStatus;
-  orgs: OrganizationDisplay[];
-  activeOrg: OrganizationDisplay | null;
+  /** Rekaman internal; `id` hanya untuk path/header org-scoped, tidak dirender. */
+  orgs: Organization[];
+  activeOrg: Organization | null;
   error: ApiError | null;
   selectOrg: (name: string) => void;
   retry: () => void;
@@ -28,11 +26,11 @@ interface OrgContextValue {
 
 const OrgContext = createContext<OrgContextValue | null>(null);
 
-/** Satu sumber daftar org untuk shell dan halaman organizations (state lokal, bukan server org-switch). */
+/** Satu sumber daftar org untuk shell, header X-Org-Id, dan halaman organizations. */
 export function OrgProvider({ children }: { children: ReactNode }) {
   const { status: authStatus } = useMe();
   const [status, setStatus] = useState<OrgStatus>('loading');
-  const [orgs, setOrgs] = useState<OrganizationDisplay[]>([]);
+  const [orgs, setOrgs] = useState<Organization[]>([]);
   const [activeName, setActiveName] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -42,7 +40,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     setStatus('loading');
     setError(null);
     try {
-      const list = await orgApi.list();
+      const list = await orgApi.listRecords();
       setOrgs(list);
       setActiveName((current) =>
         current && list.some((o) => o.name === current) ? current : (list[0]?.name ?? null),
@@ -67,6 +65,11 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     () => orgs.find((o) => o.name === activeName) ?? orgs[0] ?? null,
     [orgs, activeName],
   );
+
+  useEffect(() => {
+    setActiveOrgHeader(activeOrg?.id ?? null);
+    return () => setActiveOrgHeader(null);
+  }, [activeOrg?.id]);
 
   const value = useMemo<OrgContextValue>(
     () => ({ status, orgs, activeOrg, error, selectOrg, retry, refresh }),
