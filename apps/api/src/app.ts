@@ -11,12 +11,15 @@ import { createAuthRoute } from './routes/auth';
 import { createOrganizationRoute } from './routes/organizations';
 import { createPostRoute } from './routes/posts';
 import { createSetRoute } from './routes/sets';
+import { createIntegrationRoute } from './routes/integrations';
+import { createProviderRoute } from './routes/providers';
 import { AuthService } from './services/auth-service';
 import { OrganizationService } from './services/organization-service';
 
 export interface AppDependencies {
   db?: LocalDbClient;
   jwtSecret?: string;
+  encryptionKey?: string;
 }
 
 export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
@@ -32,6 +35,8 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createOrganizationRoute(new OrganizationService(db), { db, jwtSecret: deps.jwtSecret }));
   app.route('/', createPostRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createSetRoute({ db, jwtSecret: deps.jwtSecret }));
+  app.route('/', createIntegrationRoute({ db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey }));
+  app.route('/', createProviderRoute({ db, jwtSecret: deps.jwtSecret }));
 
   app.notFound((c: AppContext) =>
     failure(c, 404, 'NOT_FOUND', 'Halaman atau layanan yang Anda cari tidak ditemukan.'),
