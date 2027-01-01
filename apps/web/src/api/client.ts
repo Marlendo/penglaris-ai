@@ -253,6 +253,7 @@ export function setActiveOrgHeader(id: string | null): void {
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  signal?: AbortSignal;
 }
 
 export async function apiRequest<T>(
@@ -276,6 +277,7 @@ export async function apiRequest<T>(
       method,
       credentials: 'include',
       headers,
+      ...(options.signal ? { signal: options.signal } : {}),
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
     });
   } catch {

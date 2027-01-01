@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { FormProvider, useForm, type SubmitHandler } from 'react-hook-form';
 import { ApiError } from '../../api/client';
 import {
@@ -14,6 +14,8 @@ import {
   type UpdatePostInput,
 } from '../../api/posts';
 import { useIntegrationQuery } from '../../hooks/use-integration-query';
+import { useGhostSuggestion } from '../../hooks/use-ghost-suggestion';
+import { GhostSuggestionPreview } from './GhostSuggestionPreview';
 import { Button } from '../ui/form/button';
 import { Input } from '../ui/form/input';
 import { Select } from '../ui/form/select';
@@ -51,6 +53,39 @@ export function PostForm(props: PostFormProps) {
 
   const type = form.watch('type');
   const selectedIntegrationId = form.watch('integrationId');
+  // Ghost suggestion hanya di rumah buat-post utama (mode create), bukan di edit.
+  const content = form.watch('content') ?? '';
+  const ghost = useGhostSuggestion(content, mode === 'create');
+  const composerRef = useRef<HTMLDivElement | null>(null);
+
+  const handleAcceptSuggestion = () => {
+    const textarea = composerRef.current?.querySelector('textarea');
+    const current = form.getValues('content') ?? '';
+    const caret = textarea?.selectionStart ?? current.length;
+    const next = ghost.accept(current, caret);
+    if (next === null) return;
+    form.setValue('content', next, { shouldDirty: true });
+    const pos = caret + (next.length - current.length);
+    if (textarea) {
+      textarea.focus();
+      try {
+        textarea.setSelectionRange(pos, pos);
+      } catch {
+        // textarea tanpa dukungan selectionRange tetap menyimpan nilai yang benar.
+      }
+    }
+  };
+
+  const handleContentKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Escape') {
+      ghost.clear();
+      return;
+    }
+    if (event.key === 'Tab' && !event.shiftKey && ghost.suggestion) {
+      event.preventDefault();
+      handleAcceptSuggestion();
+    }
+  };
   const availableTypes: readonly PostType[] =
     mode === 'edit' ? ['draft', 'schedule'] : POST_TYPES;
 
@@ -188,11 +223,28 @@ export function PostForm(props: PostFormProps) {
           type="text"
           placeholder="Judul singkat untuk memudahkan pencarian"
         />
-        <Textarea
-          name="content"
-          label="Konten postingan"
-          placeholder="Tulis konten yang ingin Anda terbitkan…"
-        />
+        <div
+          ref={composerRef}
+          className="flex flex-col gap-2"
+          onBlurCapture={(event) => {
+            const next = event.relatedTarget as Node | null;
+            if (next && event.currentTarget.contains(next)) return;
+            ghost.clear();
+          }}
+        >
+          <Textarea
+            name="content"
+            label="Konten postingan"
+            placeholder="Tulis konten yang ingin Anda terbitkan…"
+            onKeyDown={mode === 'create' ? handleContentKeyDown : undefined}
+          />
+          {mode === 'create' && (
+            <GhostSuggestionPreview
+              suggestion={ghost.suggestion}
+              onAccept={handleAcceptSuggestion}
+            />
+          )}
+        </div>
         <Select name="type" label="Cara penyimpanan" ref={form.register('type').ref}>
           {availableTypes.map((value) => (
             <option key={value} value={value}>
