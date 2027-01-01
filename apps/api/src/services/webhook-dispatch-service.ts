@@ -20,7 +20,7 @@ import { safeFetch, webhookTimeoutMs, type ResolveImpl, type SafeFetchErrorCode 
 
 /** Respons webhook hanya status; 1 MiB jauh di bawah cap 10 MiB (S7). */
 export const WEBHOOK_MAX_RESPONSE_BYTES = 1024 * 1024;
-export const WEBHOOK_USER_AGENT = 'Postmill-Webhooks/1.0';
+export const WEBHOOK_USER_AGENT = 'Penglaris-Webhooks/1.0';
 
 export interface WebhookDispatchDeps {
   /** TEST-ONLY: resolver flip untuk menguji pinning; produksi tidak mengisi. */
@@ -84,7 +84,7 @@ export class WebhookDispatchService {
     const headers = {
       'Content-Type': 'application/json',
       'User-Agent': WEBHOOK_USER_AGENT,
-      'X-Postmill-Signature': webhookSignature(rawBody, env, this.jwtSecret),
+      'X-Penglaris-Signature': webhookSignature(rawBody, env, this.jwtSecret),
     };
     try {
       // S7: tidak ada allowLoopbackHttp, ipFamily, maupun fetchImpl di produksi.
@@ -166,7 +166,7 @@ export class WebhookDispatchService {
     const payload = JSON.stringify({
       event: 'ping',
       timestamp: new Date().toISOString(),
-      data: { message: 'This is a test ping from Postmill' },
+      data: { message: 'This is a test ping from Penglaris AI' },
     });
     const result = await this.sendOne(row, payload, deps?.env ?? process.env, deps);
     console.info(`[webhook-dispatch] event=ping status=${result.status}`);

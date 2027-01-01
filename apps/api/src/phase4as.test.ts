@@ -191,7 +191,7 @@ function insertPost(integrationId: string, extra: Record<string, unknown> = {}):
   const id = `post-4as-${Math.random().toString(36).slice(2, 12)}`;
   db.insert(posts).values({
     id, organizationId: orgA, integrationId,
-    content: 'Halo Misskey dari Postmill',
+    content: 'Halo Misskey dari Penglaris AI',
     publishDate: new Date(Date.now() - 1000), state: 'QUEUE', group: 'g-4as',
     ...extra,
   } as any).run();
@@ -298,7 +298,7 @@ describe('Phase 4as — G2b Misskey-API teks-saja', () => {
     const url = new URL(authBody.data.url);
     expect(url.origin).toBe(`https://${HOST_A}`);
     expect(url.pathname).toMatch(/^\/miauth\/[a-f0-9]{32}$/);
-    expect(url.searchParams.get('name')).toBe('Postmill');
+    expect(url.searchParams.get('name')).toBe('Penglaris AI');
     expect(url.searchParams.get('callback')).toBe('https://app.contoh.id/integrations/social/misskey');
     expect(url.searchParams.get('permission')).toBe('write:notes,read:account');
     const state = url.pathname.split('/').pop()!;
@@ -442,7 +442,7 @@ describe('Phase 4as — G2b Misskey-API teks-saja', () => {
     expect(noteCalls()[0].method).toBe('POST');
     expect(noteCalls()[0].headers.authorization).toBeUndefined();
     expect(JSON.parse(noteCalls()[0].body)).toEqual({
-      i: TOKEN_A, text: 'Halo Misskey dari Postmill', visibility: 'public',
+      i: TOKEN_A, text: 'Halo Misskey dari Penglaris AI', visibility: 'public',
     });
     expect(noteCalls()[0].url).not.toContain(TOKEN_A);
 

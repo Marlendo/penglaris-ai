@@ -10,8 +10,8 @@ import {
 } from '@penglaris/db';
 
 /** `FEDERATION_AUDIENCE` (federation.service.ts:12). */
-export const FEDERATION_AUDIENCE = 'postmill-template-store';
-const FEDERATION_CLIENT_NAME = 'Postmill Template Store';
+export const FEDERATION_AUDIENCE = 'penglaris-template-store';
+const FEDERATION_CLIENT_NAME = 'Penglaris Template Store';
 
 /**
  * Daftar aplikasi & grant federasi yang disetujui USER (phase 4ab). Port
@@ -84,7 +84,7 @@ export class ApprovedAppsService {
     return { success: true };
   }
 
-  /** `GET /user/approved-apps/federation` — grant Postmill ID per user. */
+  /** `GET /user/approved-apps/federation` — grant Penglaris ID per user. */
   listFederation(userId: string) {
     const rows = this.db
       .select({

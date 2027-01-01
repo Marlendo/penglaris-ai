@@ -86,7 +86,7 @@ function seedIntegration(orgId: string, id: string, name: string): void {
 function payload(integrationIds: string[] = []) {
   return {
     name: 'Webhook Produksi',
-    url: 'https://hooks.contoh.id/postmill',
+    url: 'https://hooks.contoh.id/penglaris',
     events: ['post.published', 'post.failed'],
     integrations: integrationIds.map((id) => ({ id })),
   };
@@ -129,7 +129,7 @@ describe('Phase 4o — webhooks CRUD (tanpa delivery)', () => {
     expect(list.data.webhooks).toHaveLength(1);
     expect(list.data.webhooks[0].id).toBe(row.id);
     const get = await (await app.request(`/webhooks/${row.id}`, { headers: h })).json();
-    expect(get.data.webhook.url).toBe('https://hooks.contoh.id/postmill');
+    expect(get.data.webhook.url).toBe('https://hooks.contoh.id/penglaris');
 
     // PATCH: ganti events + attach integrasi kedua.
     const patched = await app.request(`/webhooks/${row.id}`, {

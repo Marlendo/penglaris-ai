@@ -80,7 +80,7 @@ const fetchImpl = (async (input: any, init?: any) => {
     });
   }
   if (url === SLACK_USER_INFO_URL) {
-    return new Response(JSON.stringify({ ok: true, team_id: TEAM_ID, team: 'Tim 4aq', user: 'postmill' }), {
+    return new Response(JSON.stringify({ ok: true, team_id: TEAM_ID, team: 'Tim 4aq', user: 'penglaris' }), {
       status: 200, headers: { 'Content-Type': 'application/json' },
     });
   }
@@ -197,7 +197,7 @@ function insertPost(extra: Record<string, unknown> = {}): string {
   const id = `post-4aq-${Math.random().toString(36).slice(2, 12)}`;
   db.insert(posts).values({
     id, organizationId: orgA, integrationId,
-    content: 'Halo dari Postmill ke Slack',
+    content: 'Halo dari Penglaris AI ke Slack',
     publishDate: new Date(Date.now() - 1000), state: 'QUEUE', group: 'g-4aq',
     settings: JSON.stringify({ channel: CHANNEL }),
     ...extra,
@@ -302,7 +302,7 @@ beforeAll(async () => {
   expect(cb.status).toBe(201);
   const cbBody = await cb.json();
   integrationId = cbBody.data.integration.id as string;
-  expect(cbBody.data.integration).toMatchObject({ internalId: TEAM_ID, name: 'Tim 4aq', profile: 'postmill' });
+  expect(cbBody.data.integration).toMatchObject({ internalId: TEAM_ID, name: 'Tim 4aq', profile: 'penglaris' });
   expect(cbBody.data.integration).not.toHaveProperty('token');
   expect(integrationRow().token.startsWith('v2:')).toBe(true);
   await expect(decryptSecret(integrationRow().token, ENCRYPTION_KEY)).resolves.toBe(ACCESS_TOKEN);
@@ -384,7 +384,7 @@ describe('Phase 4aq — Slack satu-langkah (G1b, teks-saja)', async () => {
     expect(JSON.parse(pc[1].body)).toEqual({
       channel: CHANNEL,
       username: 'Tim 4aq',
-      blocks: [{ type: 'section', text: { type: 'mrkdwn', text: 'Halo dari Postmill ke Slack' } }],
+      blocks: [{ type: 'section', text: { type: 'mrkdwn', text: 'Halo dari Penglaris AI ke Slack' } }],
     });
   });
 

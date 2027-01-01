@@ -19,7 +19,7 @@ export function isG2MisskeyIdentifier(value: unknown): value is G2MisskeyIdentif
 
 /** Subset teks dari scopes legacy (`write:notes, write:drive, read:account`) — tanpa write:drive. */
 export const G2_MISSKEY_SCOPES = ['write:notes', 'read:account'] as const;
-export const G2_MISSKEY_APP_NAME = 'Postmill';
+export const G2_MISSKEY_APP_NAME = 'Penglaris AI';
 
 export const G2_MISSKEY_PATHS = {
   meta: '/api/meta',

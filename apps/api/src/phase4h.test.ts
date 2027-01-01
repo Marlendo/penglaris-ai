@@ -248,14 +248,14 @@ describe('Phase 4h — settings: members, roles, profile, subscription', () => {
       body: JSON.stringify({
         name: 'Andi',
         lastName: 'Wijaya',
-        bio: 'Pengguna Postmill',
+        bio: 'Pengguna Penglaris AI',
         timezone: 'Asia/Jakarta',
         preferredLanguage: 'id',
       }),
     });
     expect(updated.status).toBe(200);
     expect((await updated.json()).data.profile.name).toBe('Andi');
-    expect(db.select().from(userProfiles).where(eq(userProfiles.userId, a.userId)).get()?.bio).toBe('Pengguna Postmill');
+    expect(db.select().from(userProfiles).where(eq(userProfiles.userId, a.userId)).get()?.bio).toBe('Pengguna Penglaris AI');
     expect(db.select().from(userProfiles).where(eq(userProfiles.userId, b.userId)).get()).toBeUndefined();
 
     const own = await (await app.request('/auth/me/profile', { headers: authHeader(b.cookie) })).json();

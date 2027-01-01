@@ -200,7 +200,7 @@ function insertPost(integrationId: string, extra: Record<string, unknown> = {}):
   const id = `post-4ar-${Math.random().toString(36).slice(2, 12)}`;
   db.insert(posts).values({
     id, organizationId: orgA, integrationId,
-    content: 'Halo Mastodon dari Postmill',
+    content: 'Halo Mastodon dari Penglaris AI',
     publishDate: new Date(Date.now() - 1000), state: 'QUEUE', group: 'g-4ar',
     ...extra,
   } as any).run();
@@ -335,7 +335,7 @@ describe('Phase 4ar — G2a Mastodon-API teks-saja', () => {
     const reg = calls.find((c) => c.url === `https://${HOST_A}${G2_MASTODON_PATHS.apps}`)!;
     expect(reg.method).toBe('POST');
     expect(JSON.parse(reg.body)).toEqual({
-      client_name: 'Postmill',
+      client_name: 'Penglaris AI',
       redirect_uris: `https://app.contoh.id/integrations/social/mastodon`,
       scopes: G2_MASTODON_SCOPE_FORM,
       website: 'https://app.contoh.id',
@@ -489,7 +489,7 @@ describe('Phase 4ar — G2a Mastodon-API teks-saja', () => {
     expect(statusCalls()).toHaveLength(1);
     expect(statusCalls()[0].method).toBe('POST');
     expect(statusCalls()[0].headers.authorization).toBe(`Bearer ${TOKEN_A}`);
-    expect(new URLSearchParams(statusCalls()[0].body).toString()).toBe('status=Halo+Mastodon+dari+Postmill&visibility=public');
+    expect(new URLSearchParams(statusCalls()[0].body).toString()).toBe('status=Halo+Mastodon+dari+Penglaris+AI&visibility=public');
     expect(statusCalls()[0].url).not.toContain(TOKEN_A);
 
     const badPayloads: Record<string, unknown>[] = [

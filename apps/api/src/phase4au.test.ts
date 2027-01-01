@@ -263,7 +263,7 @@ function insertPost(integrationId: string, extra: Record<string, unknown> = {}):
   const id = `post-4au-${Math.random().toString(36).slice(2, 12)}`;
   db.insert(posts).values({
     id, organizationId: orgA, integrationId,
-    content: 'Halo dari halaman Facebook Postmill',
+    content: 'Halo dari halaman Facebook Penglaris AI',
     publishDate: new Date(Date.now() - 1000), state: 'QUEUE', group: 'g-4au',
     ...extra,
   } as any).run();
@@ -629,7 +629,7 @@ describe('Phase 4au — Facebook dua-langkah cache-only (T1–T14)', () => {
     expect(feedCalls()[0].url).not.toContain(PAGE_TOKEN_A);
     expect(feedCalls()[0].headers.authorization).toBe(`Bearer ${PAGE_TOKEN_A}`);
     expect(JSON.parse(feedCalls()[0].body)).toEqual({
-      message: 'Halo dari halaman Facebook Postmill', published: true,
+      message: 'Halo dari halaman Facebook Penglaris AI', published: true,
     });
 
     for (const extra of [

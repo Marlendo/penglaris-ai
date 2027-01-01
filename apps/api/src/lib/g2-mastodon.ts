@@ -46,4 +46,4 @@ export const G2_MASTODON_TOKEN_MAX_CHARS = 4096;
 export const G2_MASTODON_ACCOUNT_ID_PATTERN = /^[0-9]{1,64}$/;
 export const G2_MASTODON_AUTH_RESPONSE_MAX_BYTES = 64 * 1024;
 export const G2_MASTODON_PUBLISH_RESPONSE_MAX_BYTES = 256 * 1024;
-export const G2_MASTODON_APP_NAME = 'Postmill';
+export const G2_MASTODON_APP_NAME = 'Penglaris AI';

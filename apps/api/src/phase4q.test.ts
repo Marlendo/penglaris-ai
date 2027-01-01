@@ -174,7 +174,7 @@ describe('Phase 4q — acceptance delivery (S7)', () => {
   test('receiver lokal sukses: payload JSON utuh, HMAC terverifikasi, content-type & user-agent benar', async () => {
     const owner = await register('q-ok@contoh.id');
     const org = await createOrg(owner.cookie, 'Org OK');
-    seedWebhook(org, 'https://hooks.example/postmill', ['post.published']);
+    seedWebhook(org, 'https://hooks.example/penglaris', ['post.published']);
     const dispatcher = new WebhookDispatchService(db, JWT_SECRET);
     const received: Array<{ url: string; body: string; headers: Headers }> = [];
     const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
@@ -195,7 +195,7 @@ describe('Phase 4q — acceptance delivery (S7)', () => {
     });
     const expectedSig = 'sha256=' + createHmac('sha256', SIGNING_ENV.WEBHOOK_SIGNING_SECRET)
       .update(received[0].body).digest('hex');
-    expect(received[0].headers.get('x-postmill-signature')).toBe(expectedSig);
+    expect(received[0].headers.get('x-penglaris-signature')).toBe(expectedSig);
     expect(webhookSignature(received[0].body, SIGNING_ENV)).toBe(expectedSig);
   });
 

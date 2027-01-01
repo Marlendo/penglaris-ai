@@ -182,7 +182,7 @@ describe('Phase 4ab — approved apps & federation grants (user-scoped)', () => 
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({
       id: 'fed-a1',
-      client: { name: 'Postmill Template Store', audience: FEDERATION_AUDIENCE },
+      client: { name: 'Penglaris Template Store', audience: FEDERATION_AUDIENCE },
       organization: { id: orgA, name: 'Org Apps A' },
       scope: 'profile:read templates:publish',
     });

@@ -72,7 +72,7 @@ describe('Phase 4p2 — hardening S2–S6 + P2 terpilih', () => {
           const res = await safeFetch('https://api.provider.example/hook', {
             method,
             body: 'payload-rahasia',
-            headers: { 'x-postmill-signature': 'sig', 'proxy-authorization': 'Basic abc' },
+            headers: { 'x-penglaris-signature': 'sig', 'proxy-authorization': 'Basic abc' },
           }, { fetchImpl, resolveImpl: publicResolve, env: {} });
           expect(res.status).toBe(status);
           expect(res.headers.get('location')).toBe('https://lain.provider.example/hook');
@@ -102,7 +102,7 @@ describe('Phase 4p2 — hardening S2–S6 + P2 terpilih', () => {
       const res = await safeFetch('https://api.provider.example/hook', {
         method: 'POST',
         body: 'payload-utuh',
-        headers: { 'x-postmill-signature': 'sig', 'content-type': 'application/json' },
+        headers: { 'x-penglaris-signature': 'sig', 'content-type': 'application/json' },
       }, {
         fetchImpl: asFetch(async (url: string, init?: RequestInit) => {
           seen.push({ url, init });
@@ -117,7 +117,7 @@ describe('Phase 4p2 — hardening S2–S6 + P2 terpilih', () => {
       expect(seen).toHaveLength(2);
       expect(seen[1].init?.method).toBe('POST');
       expect(seen[1].init?.body).toBe('payload-utuh');
-      expect((seen[1].init?.headers as Record<string, string>)['x-postmill-signature']).toBe('sig');
+      expect((seen[1].init?.headers as Record<string, string>)['x-penglaris-signature']).toBe('sig');
     });
 
     test('lintas origin menghapus signature/proxy-authorization/token/secret/content-* dan body', async () => {
@@ -129,7 +129,7 @@ describe('Phase 4p2 — hardening S2–S6 + P2 terpilih', () => {
           accept: 'application/json',
           authorization: 'Bearer secret',
           'proxy-authorization': 'Basic abc',
-          'x-postmill-signature': 'sig',
+          'x-penglaris-signature': 'sig',
           'x-custom-token': 'tok',
           'x-webhook-secret': 'sec',
           'content-type': 'application/json',

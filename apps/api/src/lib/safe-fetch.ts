@@ -50,7 +50,7 @@ const CREDENTIAL_HEADER_NAMES = [
   'x-goog-api-key',
   'x-amz-security-token',
   'proxy-authorization',
-  'x-postmill-signature',
+  'x-penglaris-signature',
 ];
 /** P2-7: menangkap juga header dengan nama signature/token/secret. */
 const SENSITIVE_HEADER_PATTERN = /(authorization|cookie|api[-_]?key|signature|token|secret)/i;

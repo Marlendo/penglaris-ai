@@ -97,7 +97,7 @@ function insertPost(extra: Record<string, unknown> = {}): string {
   const id = `post-4aw-${Math.random().toString(36).slice(2, 12)}`;
   db.insert(posts).values({
     id, organizationId: ORG, integrationId: INTEGRATION,
-    content: 'Postingan teks Bluesky dari Postmill',
+    content: 'Postingan teks Bluesky dari Penglaris AI',
     publishDate: new Date(Date.now() - 1000), state: 'QUEUE', group: 'g-4aw',
     ...extra,
   } as any).run();
@@ -175,7 +175,7 @@ describe('Phase 4aw — Bluesky teks-saja (G5 pilot)', () => {
     expect(record.repo).toBe(DID);
     expect(record.collection).toBe('app.bsky.feed.post');
     expect(record.record.$type).toBe('app.bsky.feed.post');
-    expect(record.record.text).toBe('Postingan teks Bluesky dari Postmill');
+    expect(record.record.text).toBe('Postingan teks Bluesky dari Penglaris AI');
     expect(record.record.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
     expect(record.record).not.toHaveProperty('embed');
     expect(record.record).not.toHaveProperty('facets');
