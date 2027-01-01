@@ -12,6 +12,7 @@
   "dependencies": {
     "@penglaris/db": "file:../../packages/db",
     "@penglaris/domain": "file:../../packages/domain",
+    "drizzle-orm": "^0.38.0",
     "hono": "^4.7.0",
     "jose": "^5.9.0",
     "undici": "6.29.2",
