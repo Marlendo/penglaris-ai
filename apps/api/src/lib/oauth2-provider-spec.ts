@@ -31,6 +31,8 @@ export interface HostPinnedOAuthProviderSpec {
   readonly tokenContentType: 'form' | 'json';
   readonly pkce: boolean;
   readonly authorizeParams?: Readonly<Record<string, string>>;
+  /** FB Login for Business (FBfB): config_id menggantikan scope saat tersedia. */
+  readonly configIdParam?: string;
   readonly tokenScopeOnRefresh?: boolean;
   readonly userInfoExtraHeaders?: (clientId: string) => Record<string, string>;
   readonly parseUserInfo: (info: unknown) => ProviderIdentity;
@@ -43,8 +45,16 @@ export interface OAuth2State {
   userId: string;
   providerConfigId: string;
   createdAt: number;
-  /** Hanya untuk provider PKCE; disimpan terenkripsi di memori store bersama. */
+  /** Hanya untuk provider PKCE; disimpan apa adanya di CacheStore bersama (TANPA enkripsi). */
   codeVerifier?: string;
+}
+
+/** Bagian state machine yang dipakai bersama OAuth2 satu-langkah & dua-langkah. */
+export interface OAuth2StateContract {
+  readonly stateTtlSeconds: number;
+  readonly stateKeyPrefix: string;
+  readonly errorText: string;
+  readonly pkce?: boolean;
 }
 
 export const SHARED_AUTH_RESPONSE_MAX_BYTES = 64 * 1024;
@@ -52,7 +62,7 @@ export const SHARED_PUBLISH_RESPONSE_MAX_BYTES = 2 * 1024 * 1024;
 
 /** `redirect_uri` HANYA turunan origin operator + path suffix provider (P1-2). */
 export function resolveHostPinnedRedirectUri(
-  spec: HostPinnedOAuthProviderSpec,
+  spec: Pick<HostPinnedOAuthProviderSpec, 'callbackPath'>,
   configRedirectUri?: string | null,
 ): string {
   const raw = (process.env.PUBLIC_BASE_URL || process.env.FRONTEND_URL || '').trim();
@@ -93,7 +103,7 @@ async function pkceS256(verifier: string): Promise<string> {
 /** State CSPRNG 128-bit + TTL eksplisit; PKCE verifier opsional terikat state. */
 export async function createOAuth2State(
   cache: CacheStore,
-  spec: HostPinnedOAuthProviderSpec,
+  spec: OAuth2StateContract,
   orgId: string,
   userId: string,
   providerConfigId: string,
@@ -117,7 +127,7 @@ export async function createOAuth2State(
  */
 export async function consumeOAuth2State(
   cache: CacheStore,
-  spec: HostPinnedOAuthProviderSpec,
+  spec: OAuth2StateContract,
   orgId: string,
   userId: string,
   state: string,
@@ -141,19 +151,25 @@ export async function consumeOAuth2State(
 
 /** Authorize URL dengan parameter terurut stabil (identik pilot untuk Tumblr). */
 export async function buildOAuth2AuthorizeUrl(
-  spec: HostPinnedOAuthProviderSpec,
+  spec: Pick<HostPinnedOAuthProviderSpec, 'authorizeUrl' | 'scopes' | 'scopeSeparator' | 'authorizeParams' | 'configIdParam' | 'pkce'>,
   input: {
     clientId: string;
     redirectUri: string;
     scope?: string | null;
     state: string;
     codeVerifier?: string;
+    configId?: string | null;
   },
 ): Promise<string> {
   const params = new URLSearchParams();
   params.set('client_id', input.clientId);
   params.set('response_type', 'code');
-  params.set('scope', input.scope || spec.scopes.join(spec.scopeSeparator));
+  if (spec.configIdParam && input.configId) {
+    // FBfB (legacy social.adapter.ts:286-297): config_id menggantikan scope.
+    params.set(spec.configIdParam, input.configId);
+  } else {
+    params.set('scope', input.scope || spec.scopes.join(spec.scopeSeparator));
+  }
   params.set('state', input.state);
   params.set('redirect_uri', input.redirectUri);
   if (spec.pkce) {

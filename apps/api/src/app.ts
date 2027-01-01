@@ -40,6 +40,7 @@ import { createStockImportRoute } from './routes/stock-import';
 import { createOAuth2ConnectRoute } from './routes/oauth2-connect';
 import { createG2MastodonConnectRoute } from './routes/g2-mastodon-connect';
 import { createG2MisskeyConnectRoute } from './routes/g2-misskey-connect';
+import { createTwoStepConnectRoute } from './routes/two-step-connect';
 import { createDesignTemplateRoute } from './routes/design-templates';
 import { createAutopostRoute } from './routes/autopost';
 import { createWebhookRoute } from './routes/webhooks';
@@ -65,7 +66,9 @@ import { RedditOAuthService } from './services/reddit-oauth-service';
 import { SlackOAuthService } from './services/slack-oauth-service';
 import { G2MastodonConnectService } from './services/g2-mastodon-connect-service';
 import { G2MisskeyConnectService } from './services/g2-misskey-connect-service';
+import { TwoStepOAuth2Service } from './services/two-step-connect-service';
 import type { HostPinnedOAuth2Service } from './services/oauth2-connect-service';
+import { createFacebookAssetEgress, FACEBOOK_TWO_STEP_SPEC } from './lib/facebook-two-step';
 
 export interface AppDependencies {
   db?: LocalDbClient;
@@ -80,6 +83,7 @@ export interface AppDependencies {
   oauth2Services?: readonly HostPinnedOAuth2Service[];
   g2MastodonConnectService?: G2MastodonConnectService;
   g2MisskeyConnectService?: G2MisskeyConnectService;
+  facebookConnectService?: TwoStepOAuth2Service;
 }
 
 export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
@@ -160,6 +164,18 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
     db, jwtSecret: deps.jwtSecret,
     service: deps.g2MisskeyConnectService ?? new G2MisskeyConnectService({
       cache: cacheStore, integrations: oauthDeps.integrations,
+    }),
+  }));
+  // Framework dua-langkah cache-only (T1–T13): TIDAK ada baris integrasi sebelum /select.
+  app.route('/', createTwoStepConnectRoute({
+    db, jwtSecret: deps.jwtSecret,
+    service: deps.facebookConnectService ?? new TwoStepOAuth2Service({
+      spec: FACEBOOK_TWO_STEP_SPEC,
+      credentials: oauthDeps.credentials,
+      integrations: oauthDeps.integrations,
+      cache: cacheStore,
+      egress: createFacebookAssetEgress({}),
+      encryptionKey: deps.encryptionKey,
     }),
   }));
   app.route('/', createDesignBatchReadRoute({ db, jwtSecret: deps.jwtSecret }));

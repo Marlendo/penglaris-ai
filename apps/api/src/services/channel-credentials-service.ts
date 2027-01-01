@@ -201,6 +201,8 @@ export class ChannelCredentialsService {
     redirectUri: string | null;
     scopes: string | null;
     version: string;
+    /** FBfB config_id (P2-1): dari additionalConfig terenkripsi config org. */
+    additionalConfig?: Record<string, unknown>;
   }> {
     const config = this.db
       .select()
@@ -222,6 +224,13 @@ export class ChannelCredentialsService {
     if (!clientId || !clientSecret) {
       throw new AppError(409, 'CONFLICT', 'Konfigurasi channel belum tersedia.');
     }
+    let additionalConfig: Record<string, unknown> | undefined;
+    if (config.additionalConfig) {
+      const parsed = JSON.parse(await decryptSecret(config.additionalConfig, this.encryptionKey));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        additionalConfig = parsed as Record<string, unknown>;
+      }
+    }
     return {
       configId: config.id,
       clientId,
@@ -229,6 +238,7 @@ export class ChannelCredentialsService {
       redirectUri: config.redirectUri,
       scopes: config.scopes,
       version: config.version,
+      ...(additionalConfig ? { additionalConfig } : {}),
     };
   }
 
