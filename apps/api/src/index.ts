@@ -13,6 +13,7 @@ import { MastodonFamilyPublisher } from './services/mastodon-family-publisher';
 import { MisskeyFamilyPublisher } from './services/misskey-family-publisher';
 import { MediumPublisher } from './services/medium-publisher';
 import { FacebookPublisher } from './services/facebook-publisher';
+import { HashnodePublisher } from './services/hashnode-publisher';
 import { ProviderPublisher } from './services/provider-publisher';
 import { JobRunner } from './services/job-runner';
 import { NotificationService } from './services/notification-service';
@@ -34,7 +35,7 @@ const notificationService = new NotificationService(db);
 const webhookDispatcher = new WebhookDispatchService(db, process.env.JWT_SECRET);
 const app = createApp({ db, notificationService, webhookDispatcher });
 
-// Publisher produksi (Tumblr teks+foto; Kick/Reddit/Dev.to/Slack/Medium/Facebook/G2 Mastodon & Misskey teks-saja): TANPA fetchImpl/resolveImpl (S7/P1-3/M8).
+// Publisher produksi (Tumblr teks+foto; Kick/Reddit/Dev.to/Slack/Medium/Facebook/Hashnode/G2 Mastodon & Misskey teks-saja): TANPA fetchImpl/resolveImpl (S7/P1-3/M8).
 const credentialsService = new ChannelCredentialsService(db, process.env.ENCRYPTION_KEY);
 const mastodonFamily = new MastodonFamilyPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY });
 const misskeyFamily = new MisskeyFamilyPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY });
@@ -52,6 +53,7 @@ const publisher = new ProviderPublisher({
   sharkey: misskeyFamily,
   medium: new MediumPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY }),
   facebook: new FacebookPublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY }),
+  hashnode: new HashnodePublisher({ db, encryptionKey: process.env.ENCRYPTION_KEY }),
 });
 const runner = new JobRunner({
   db,
