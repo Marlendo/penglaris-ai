@@ -27,6 +27,8 @@ import { AiModelDefaultsPage } from '../pages/AiModelDefaultsPage';
 import { MediaDefaultsPage } from '../pages/MediaDefaultsPage';
 import { SignaturesPage } from '../pages/SignaturesPage';
 import { AiMediaSettingsPage } from '../pages/AiMediaSettingsPage';
+import { ApprovedAppsPage } from '../pages/ApprovedAppsPage';
+import { DataExportPage } from '../pages/DataExportPage';
 import { CommentsPage } from '../pages/CommentsPage';
 import { BroadcastSettingsPage } from '../pages/BroadcastSettingsPage';
 import { DevelopersHubPage } from '../pages/DevelopersHubPage';
@@ -120,6 +122,8 @@ export const routeObjects: RouteObject[] = [
       { path: 'settings/content/media-defaults', element: <MediaDefaultsPage /> },
       { path: 'settings/content/signatures', element: <SignaturesPage /> },
       { path: 'settings/content/ai-media', element: <AiMediaSettingsPage /> },
+      { path: 'settings/approved-apps', element: <ApprovedAppsPage /> },
+      { path: 'settings/data', element: <DataExportPage /> },
       { path: 'settings/storage/audit', element: <StorageAuditPage /> },
       { path: 'settings/broadcast', element: <BroadcastSettingsPage /> },
       { path: 'settings/developers', element: <DevelopersHubPage /> },

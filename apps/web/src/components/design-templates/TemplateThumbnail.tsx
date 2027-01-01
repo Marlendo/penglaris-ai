@@ -5,10 +5,12 @@ export function TemplateThumbnail({
   src,
   name,
   large = false,
+  placeholder = 'Belum ada pratinjau template',
 }: {
   src: string | null;
   name: string;
   large?: boolean;
+  placeholder?: string;
 }) {
   const [failed, setFailed] = useState(false);
   const showImage = Boolean(src) && !failed;
@@ -21,7 +23,7 @@ export function TemplateThumbnail({
           large ? 'min-h-64 p-6' : 'h-36 p-4',
         ].join(' ')}
       >
-        Belum ada pratinjau template
+        {placeholder}
       </div>
     );
   }

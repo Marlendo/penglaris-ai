@@ -730,12 +730,29 @@ export function SettingsPage({ initialTab = 'profile' }: { initialTab?: Settings
         >
           Pengembang
         </Link>
+        <Link
+          to="/settings/data"
+          className="inline-flex min-h-11 items-center rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink-muted hover:bg-hover hover:text-ink"
+        >
+          Data organisasi
+        </Link>
       </nav>
 
       {initialTab === 'profile' && (
         <>
           <ProfileSection />
           <ApiKeysSection />
+          <section aria-labelledby="bagian-izin-akun" className="space-y-3 rounded-xl border border-line bg-panel p-6 shadow-panel">
+            <h2 id="bagian-izin-akun" className="text-2xl font-bold tracking-tight text-ink">
+              Aplikasi yang disetujui
+            </h2>
+            <p className="text-sm leading-6 text-ink-muted">
+              Izin aplikasi dan federasi milik akun Anda, berlaku lintas organisasi.
+            </p>
+            <LinkButton to="/settings/approved-apps" variant="secondary">
+              Kelola akses aplikasi
+            </LinkButton>
+          </section>
         </>
       )}
       {initialTab === 'team' && <MembersSection />}
