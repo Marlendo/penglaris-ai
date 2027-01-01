@@ -111,7 +111,8 @@ Gate per area: build Vite hijau, screenshot desktop+mobile, 4 state (loading/emp
 
 ## Manual Test Notes
 
-- Verdict: (belum dieksekusi human) — tutorial per phase akan ditulis di `docs/manual-testing/pm_0001_<phase>.md` bila human ingin memverifikasi manual; eksekusi otonom tidak menunggu verdict ini.
+- Tutorial full-flow bisnis: `docs/manual-testing/full-flow-penglaris-bisnis.md` (setup → akun/org → channel → postingan/kalender → publish → media → billing gate → AI composer → webhook → kampanye/brands/prompts/API keys → notifikasi/komentar/analytics → pengaturan/ekspor → lembar verdict).
+- Verdict: MENUNGGU human — gerbang handover adalah pernyataan lolos dari human sesudah menjalankan tutorial itu; bila ada issue, fixing mengintip implementasi sebelumnya di riwayat git.
 
 ## Catatan eksekusi (diisi PM per phase)
 
@@ -334,3 +335,5 @@ Gate per area: build Vite hijau, screenshot desktop+mobile, 4 state (loading/emp
 - Phase 10a (selesai): unifikasi root Bun BERHASIL — workspaces root terpasang, deps lawas terpangkas ke tooling minimal (eslint/prettier/typescript), `bun install` root exit 0 + `bun.lock` ter-commit, root build/test hijau, resolusi undici relatif + `@penglaris/db` symlink workspace terbukti aman; 25 config yatim root terhapus (devcontainer, Jenkins, 14 workflow GitHub, copilot legacy, i18n, railway, sonar, .npmrc, tsconfig root), eslint flat minimal tanpa next, `.env.example` 18 variabel aktual; field license/author/engines lawas di manifest root dihapus; commit c0d12b67 via dev BE (terverifikasi PM).
 - Phase 10c (selesai): `docs/**` situs VitePress (127 file) + `agents/skills` + `agents/providers` + 7 panduan lawas + CHANGELOG/CONTRIBUTING terhapus (165), 6 dokumen FE ditulis ulang (commit cf4d29e7 via dev FE).
 - Phase 10b berjalan (BE): tulis ulang `AGENTS.md` + `ARCHITECTURE.md` + `agents/backend.md` + `agents/database.md` + `agents/security.md` dari kode aktual stack baru (termasuk daftar scope-cut permanen dan status Cloudflare 9a); `agents/notifications.md` sudah terhapus di 10c — isinya dilipat ke ARCHITECTURE.
+- Phase 10b (selesai): kelima dokumen SSOT backend ditulis ulang dari kode aktual dengan file:line (commit 8d681824 via dev BE; brand lama = 0 pada kelima file terverifikasi PM).
+- **Phase 10 (selesai) + gerbang akhir PM:** root `bun install` (208 installs, no changes) + `bun run build` + `bun run test` dari root HIJAU (api 344 + web 438 + db 8, 0 fail) terverifikasi PM langsung; sapuan `postmill` di luar `plan/` tersisa HANYA di config orkestrasi `.opencode/agents`+`.opencode/skills` (23 file) dan template komunitas `.github` (5 file) — dicatat sebagai residu di luar kode produk/SSOT, bukan disembunyikan. Tutorial full-flow bisnis ditulis PM di `docs/manual-testing/full-flow-penglaris-bisnis.md`; handover menunggu verdict human.
