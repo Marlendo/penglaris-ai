@@ -24,6 +24,7 @@ import { createShortLinkRoute } from './routes/shortlinks';
 import { createAiSettingsRoute } from './routes/ai-settings';
 import { createAiModelDefaultsRoute } from './routes/ai-model-defaults';
 import { createMediaDefaultsRoute } from './routes/media-defaults';
+import { createMediaProviderConfigRoute } from './routes/media-provider-configs';
 import { createSignaturesRoute } from './routes/signatures';
 import { createApiKeyRoute } from './routes/api-keys';
 import { createAnnouncementsRoute } from './routes/announcements';
@@ -81,6 +82,9 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createAiSettingsRoute({ db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey }));
   app.route('/', createAiModelDefaultsRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createMediaDefaultsRoute({ db, jwtSecret: deps.jwtSecret }));
+  app.route('/', createMediaProviderConfigRoute({
+    db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey,
+  }));
   app.route('/', createSignaturesRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createApiKeyRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createAnnouncementsRoute({ db, jwtSecret: deps.jwtSecret }));
