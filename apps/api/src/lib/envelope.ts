@@ -1,7 +1,7 @@
-import type { Context } from 'hono';
 import type { ApiErrorCode, ErrorEnvelope, SuccessEnvelope } from '@penglaris/domain';
+import type { AppContext } from './context';
 
-export type AppContext = Context<{ Variables: { requestId: string } }>;
+export type { AppContext };
 
 export function getRequestId(c: AppContext): string {
   return c.get('requestId') ?? 'unknown';

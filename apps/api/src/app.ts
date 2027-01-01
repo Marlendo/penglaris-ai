@@ -1,19 +1,33 @@
 import { Hono } from 'hono';
-import { AppError } from '@penglaris/domain';
+import { createLocalDb, type LocalDbClient } from '@penglaris/db';
 import { failure, type AppContext } from './lib/envelope';
+import type { AppEnv } from './lib/context';
 import { requestIdMiddleware } from './middleware/request-id';
+import { csrfGuard } from './middleware/csrf-guard';
 import { handleError } from './middleware/error-handler';
 import { healthRoute } from './routes/health';
 import { echoRoute } from './routes/echo';
+import { createAuthRoute } from './routes/auth';
+import { createOrganizationRoute } from './routes/organizations';
+import { AuthService } from './services/auth-service';
+import { OrganizationService } from './services/organization-service';
 
-export type ApiEnv = { Variables: { requestId: string } };
+export interface AppDependencies {
+  db?: LocalDbClient;
+  jwtSecret?: string;
+}
 
-export function createApp(): Hono<ApiEnv> {
-  const app = new Hono<ApiEnv>();
+export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
+  const db: LocalDbClient = deps.db ?? createLocalDb().db;
+  const app = new Hono<AppEnv>();
 
   app.use('*', requestIdMiddleware);
+  app.use('*', csrfGuard);
+
   app.route('/', healthRoute);
   app.route('/', echoRoute);
+  app.route('/', createAuthRoute(new AuthService(db, deps.jwtSecret), { db, jwtSecret: deps.jwtSecret }));
+  app.route('/', createOrganizationRoute(new OrganizationService(db), { db, jwtSecret: deps.jwtSecret }));
 
   app.notFound((c: AppContext) =>
     failure(c, 404, 'NOT_FOUND', 'Halaman atau layanan yang Anda cari tidak ditemukan.'),

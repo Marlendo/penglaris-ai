@@ -7,8 +7,10 @@ export interface LocalDbOptions {
   path?: string;
 }
 
+export type LocalDbClient = ReturnType<typeof drizzle<typeof schema>>;
+
 export interface LocalDb {
-  db: ReturnType<typeof drizzle<typeof schema>>;
+  db: LocalDbClient;
   sqlite: Database;
   close: () => void;
 }
