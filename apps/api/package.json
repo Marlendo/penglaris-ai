@@ -1,0 +1,22 @@
+{
+  "name": "@penglaris/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot src/index.ts",
+    "start": "bun src/index.ts",
+    "build": "bunx tsc --noEmit && bun build src/index.ts --outdir dist --target bun --external hono --external zod --external @penglaris/domain --external @penglaris/db --external drizzle-orm --external drizzle-orm/*",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@penglaris/db": "file:../../packages/db",
+    "@penglaris/domain": "file:../../packages/domain",
+    "hono": "^4.7.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "typescript": "^5.7.0"
+  }
+}
