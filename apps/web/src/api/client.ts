@@ -56,6 +56,15 @@ const ERROR_MAP: Record<string, MappedError> = {
     message: 'Periksa kembali data yang Anda isi, lalu coba lagi.',
     kind: 'validation',
   },
+  PAYMENT_REQUIRED: {
+    message:
+      'Langganan aktif diperlukan untuk menambah channel. Aktifkan langganan organisasi Anda lalu coba lagi.',
+    kind: 'server',
+  },
+  CONFLICT: {
+    message: 'Data dengan identitas ini sudah ada. Gunakan nama atau identitas lain.',
+    kind: 'validation',
+  },
   INVALID_INPUT: {
     message: 'Periksa kembali data yang Anda isi, lalu coba lagi.',
     kind: 'validation',
@@ -184,8 +193,10 @@ export function mapApiError(
 ): MappedError {
   if (code && ERROR_MAP[code]) return ERROR_MAP[code];
   if (status === 401) return ERROR_MAP.NOT_AUTHENTICATED;
+  if (status === 402) return ERROR_MAP.PAYMENT_REQUIRED;
   if (status === 403) return ERROR_MAP.CSRF_INVALID;
   if (status === 404) return ERROR_MAP.NOT_FOUND;
+  if (status === 409) return ERROR_MAP.CONFLICT;
   if (status === 400 || status === 422) return ERROR_MAP.VALIDATION_ERROR;
   if (status === 429) return ERROR_MAP.RATE_LIMITED;
   if (status >= 500) return ERROR_MAP.SERVER_ERROR;
