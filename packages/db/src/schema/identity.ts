@@ -229,6 +229,31 @@ export const apiKeys = sqliteTable(
   ],
 );
 
+export const AUTH_TOKEN_KINDS = ['reset_password', 'activation'] as const;
+export type AuthTokenKind = (typeof AUTH_TOKEN_KINDS)[number];
+
+/** Token sekali pakai untuk reset password & aktivasi: hanya hash yang disimpan. */
+export const authTokens = sqliteTable(
+  'auth_tokens',
+  {
+    id: text('id').primaryKey().$defaultFn(createId),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: AUTH_TOKEN_KINDS }).notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: timestampMs('expires_at').notNull(),
+    usedAt: timestampMs('used_at'),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    enumCheck('auth_tokens_kind_check', table.kind, AUTH_TOKEN_KINDS),
+    uniqueIndex('auth_tokens_token_hash_unique').on(table.tokenHash),
+    index('auth_tokens_user_kind_idx').on(table.userId, table.kind),
+    index('auth_tokens_expires_at_idx').on(table.expiresAt),
+  ],
+);
+
 export const authProviderConfigs = sqliteTable(
   'auth_provider_configs',
   {

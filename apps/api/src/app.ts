@@ -14,6 +14,9 @@ import { createSetRoute } from './routes/sets';
 import { createIntegrationRoute } from './routes/integrations';
 import { createProviderRoute } from './routes/providers';
 import { createFileRoute } from './routes/files';
+import { createNotificationRoute } from './routes/notifications';
+import { createAuthRecoveryRoute } from './routes/auth-recovery';
+import { NotificationService } from './services/notification-service';
 import { AuthService } from './services/auth-service';
 import { OrganizationService } from './services/organization-service';
 
@@ -39,6 +42,10 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/', createIntegrationRoute({ db, jwtSecret: deps.jwtSecret, encryptionKey: deps.encryptionKey }));
   app.route('/', createProviderRoute({ db, jwtSecret: deps.jwtSecret }));
   app.route('/', createFileRoute({ db, jwtSecret: deps.jwtSecret }));
+  // Satu instance chokepoint untuk seluruh notifikasi user-facing.
+  const notificationService = new NotificationService(db);
+  app.route('/', createNotificationRoute({ db, jwtSecret: deps.jwtSecret, service: notificationService }));
+  app.route('/', createAuthRecoveryRoute({ db }));
 
   app.notFound((c: AppContext) =>
     failure(c, 404, 'NOT_FOUND', 'Halaman atau layanan yang Anda cari tidak ditemukan.'),
