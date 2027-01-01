@@ -4,5 +4,5 @@
 |---|---|---|---|
 | sub-agent-dev-be-postmill | 0001 | ses_d2f653b90ffeFwZ759QStIghfs | active — Phase 1-2 selesai+commit a63f568f; lanjut Phase 3 schema Drizzle |
 | sub-agent-dev-fe-postmill | 0001 | ses_d2f653b8fffeVef6QNvfCNP21b | active — Phase 1 selesai+commit 6425a648; lanjut persiapan Phase 5 (komponen bersama + route-map) |
-| sub-agent-security-postmill | 0001 | ses_d2e475cd1ffdKMTfri9xRpMVd7 | done — review desain G2 selesai: BOLEH DENGAN SYARAT G2-A1…A14, Mastodon teks dulu (plan/security_0001_instance-dynamic-g2.md); sesi lalu ses_d2e6cfb6affesjzD6kYhDd700z done (media M1–M8), ses_d2e8105c3ffeD2UUZZzxu0VXhI done (pilot P1-1…P1-7), ses_d2f02a349ffeNb4LU1CmKU7cFj done (4q/S7) |
+| sub-agent-security-postmill | 0001 | ses_d2e261ab8ffem7m3pExpfsGiy3 | active — security review rancangan framework dua-langkah/Facebook (plan/security_0001_two-step-facebook.md); sesi lalu ses_d2e475cd1ffdKMTfri9xRpMVd7 done (G2 A1–A14), ses_d2e6cfb6affesjzD6kYhDd700z done (media M1–M8), ses_d2e8105c3ffeD2UUZZzxu0VXhI done (pilot P1-1…P1-7), ses_d2f02a349ffeNb4LU1CmKU7cFj done (4q/S7) |
 | sub-agent-sa-postmill | 0001 | ses_d2e83a3a8ffe1skgN13oh3PZn1 | done — SA publisher selesai (plan/sa_0001_publisher-framework.md): pilot Tumblr teks, tanpa schema change |
