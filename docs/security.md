@@ -2,7 +2,7 @@
 
 Daftar invarian **mengikat, fail-closed** untuk stack Bun/Hono/Drizzle. Setiap
 perubahan yang menyentuh auth, rahasia, egress, gate, atau AI wajib
-mempertahankan titik penegakan di bawah. Baca [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md)
+mempertahankan titik penegakan di bawah. Baca [`./ARCHITECTURE.md`](./ARCHITECTURE.md)
 untuk konteks dan [`backend.md`](./backend.md) untuk resep implementasi.
 
 ## Ringkasan invarian → titik penegakan
@@ -88,7 +88,7 @@ Semua egress user-influenced wajib melewati `safeFetch`
    flip DNS antara pemeriksaan dan koneksi ditolak
    (`lib/safe-fetch.ts:21-26,174-196`, `lib/webhook-url.ts:14,190,216-255`).
    Transport memakai undici npm melalui path relatif
-   `../../node_modules/undici/index.js` karena bare `import 'undici'` jatuh ke
+   `../node_modules/undici/index.js` karena bare `import 'undici'` jatuh ke
    shim Bun yang mengabaikan `connect.lookup`
    (`lib/undici-transport.ts:1-22`).
 2. **Host literal untuk publisher & webhook:** URL dibangun dari konstanta

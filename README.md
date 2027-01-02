@@ -39,7 +39,7 @@ dummy **test-only** di shell, lalu bersihkan berkas sementara setelahnya.
 | `apps/api` | Route, service, middleware, dan titik masuk backend |
 | `apps/web` | Aplikasi Vite + React (`src/app`, `src/pages`, `src/components`, `src/api`, `src/hooks`) |
 | `packages/db`, `packages/domain` | Skema/klien Drizzle dan tipe domain bersama |
-| `.opencode/docs/` | SSOT panduan pengembangan agent (mulai dari [`.opencode/docs/README.md`](./.opencode/docs/README.md)) |
+| `docs/` | SSOT panduan pengembangan agent (mulai dari [`docs/README.md`](./docs/README.md)) |
 | `plan/` | Artefak kerja orkestrasi (spesifikasi, keputusan, review) |
 
 ## Status scope-cut & Cloudflare
@@ -55,6 +55,6 @@ deploy yang dilakukan pada tahap ini.
 
 ## Panduan pengembangan
 
-Baca [`.opencode/docs/README.md`](./.opencode/docs/README.md) sebagai indeks SSOT, lalu
+Baca [`docs/README.md`](./docs/README.md) sebagai indeks SSOT, lalu
 [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) untuk alur sistem. `plan/` berisi jejak
 keputusan orkestrasi, bukan kontrak runtime.

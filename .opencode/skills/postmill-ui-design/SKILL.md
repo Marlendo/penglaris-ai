@@ -1,11 +1,11 @@
 ---
 name: postmill-ui-design
-description: Standar desain UI Postmill (forward agents/ui-standards.md) — bespoke primitives @postmill-ai/react/*, useModals, token semantik Tailwind tanpa --color-custom*, anti AI-slop (palet brand, tipografi, elevasi), 4 state loading/empty/error/sukses, bahasa layar pengguna tanpa ID/token internal, gate visual screenshot desktop+mobile. Wajib untuk agent frontend dan design.
+description: Standar desain UI Postmill (forward docs/ui-standards.md) — bespoke primitives @postmill-ai/react/*, useModals, token semantik Tailwind tanpa --color-custom*, anti AI-slop (palet brand, tipografi, elevasi), 4 state loading/empty/error/sukses, bahasa layar pengguna tanpa ID/token internal, gate visual screenshot desktop+mobile. Wajib untuk agent frontend dan design.
 ---
 
 # Postmill UI Design
 
-SSOT: `agents/ui-standards.md` (rulebook) + `agents/frontend.md` (struktur). Skill ini ringkasan operasionalnya — bila bentrok, doc aktual menang. Dipakai agent Dev FE dan Design postmill.
+SSOT: `docs/ui-standards.md` (rulebook) + `docs/frontend.md` (struktur). Skill ini ringkasan operasionalnya — bila bentrok, doc aktual menang. Dipakai agent Dev FE dan Design postmill.
 
 ## Aturan desain (wajib, forward ui-standards.md)
 

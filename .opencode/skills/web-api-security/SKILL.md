@@ -1,11 +1,11 @@
 ---
 name: web-api-security
-description: Review keamanan read-only Postmill (forward agents/security.md) — gate billing 402 vs RBAC 403, CSRF route cookie-auth + DTO whitelist, safeFetch/SSRF, EncryptionService v2: dan tidak ada env AI fallback, JWT HS256/exp + sesi/refresh rotation, ProviderKernel sole-path + lifecycle versi, isolasi lintas-org, chokepoint NotificationService, throttling, secret/PII di log/Sentry. Wajib untuk agent security bila risk High.
+description: Review keamanan read-only Postmill (forward docs/security.md) — gate billing 402 vs RBAC 403, CSRF route cookie-auth + DTO whitelist, safeFetch/SSRF, EncryptionService v2: dan tidak ada env AI fallback, JWT HS256/exp + sesi/refresh rotation, ProviderKernel sole-path + lifecycle versi, isolasi lintas-org, chokepoint NotificationService, throttling, secret/PII di log/Sentry. Wajib untuk agent security bila risk High.
 ---
 
 # Web API Security (Postmill, review read-only)
 
-Dipakai agent security bersama `postmill-platform-domain`. SSOT detail: `agents/security.md` — skill ini me-forward checklistnya. Output `plan/security_<domain>_<NNNN>_<slug>.md` berisi finding P0/P1/P2 + rekomendasi. DILARANG edit produk, DILARANG uji eksploitasi destruktif, DILARANG sentuh production dalam bentuk apa pun (target hanya kode + probe read-only aman ke lokal/dev/staging yang disediakan PM).
+Dipakai agent security bersama `postmill-platform-domain`. SSOT detail: `docs/security.md` — skill ini me-forward checklistnya. Output `plan/security_<domain>_<NNNN>_<slug>.md` berisi finding P0/P1/P2 + rekomendasi. DILARANG edit produk, DILARANG uji eksploitasi destruktif, DILARANG sentuh production dalam bentuk apa pun (target hanya kode + probe read-only aman ke lokal/dev/staging yang disediakan PM).
 
 ## Permukaan yang wajib diperiksa
 

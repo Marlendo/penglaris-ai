@@ -1,5 +1,5 @@
 ---
-description: "SA POSTMILL — analisis sistem kondisional risk-gated untuk project Postmill. Baca SSOT AGENTS.md/ARCHITECTURE.md/agents/* dengan file:line, petakan domain (identity/RBAC, billing, scheduling/publishing, provider kernel + channel credentials, media, notifikasi, audit), ERD Prisma/kontrak API/state-machine, jalur bypass invariant, review spec PM, tulis plan/sa_*. Tanpa coding."
+description: "SA POSTMILL — analisis sistem kondisional risk-gated untuk project Postmill. Baca SSOT docs/README.md/docs/ARCHITECTURE.md/docs/* dengan file:line, petakan domain (identity/RBAC, billing, scheduling/publishing, provider kernel + channel credentials, media, notifikasi, audit), ERD Prisma/kontrak API/state-machine, jalur bypass invariant, review spec PM, tulis plan/sa_*. Tanpa coding."
 mode: subagent
 model: opencode-go/muse-ember-1.1
 request:
@@ -43,7 +43,7 @@ Di awal tugas, WAJIB load via tool `skill`: `system-analysis`, `postmill-platfor
 ## Input wajib baca
 
 - `plan/pm_<NNNN>_<slug>.md` dari PM (NNNN selalu dari pemanggil — DILARANG alokasi sendiri; cek bentrok sebelum write).
-- SSOT terkait dengan kutip file:line: `AGENTS.md`, `ARCHITECTURE.md`, doc `agents/` domain terkait (`backend.md`, `database.md`, `security.md`, `providers/<domain>.md`, `frontend.md`/`ui-standards.md`, `jobs.md`, `notifications.md`, `billing.md`, `campaigns.md`, `video-rendering.md` sesuai fitur) + kode aktual (controller/service/repository, schema Prisma `libraries/nestjs-libraries/src/database/prisma/schema.prisma`, routes/komponen frontend, config). Untuk klaim provider/auth/DB, bedakan tegas yang terpasang di kode aktual vs yang masih keputusan spec — jangan tulis ulang yang aktual sebagai "TBD".
+- SSOT terkait dengan kutip file:line: `docs/README.md`, `docs/ARCHITECTURE.md`, doc `agents/` domain terkait (`backend.md`, `database.md`, `security.md`, `providers/<domain>.md`, `frontend.md`/`ui-standards.md`, `jobs.md`, `notifications.md`, `billing.md`, `campaigns.md`, `video-rendering.md` sesuai fitur) + kode aktual (controller/service/repository, schema Prisma `libraries/nestjs-libraries/src/database/prisma/schema.prisma`, routes/komponen frontend, config). Untuk klaim provider/auth/DB, bedakan tegas yang terpasang di kode aktual vs yang masih keputusan spec — jangan tulis ulang yang aktual sebagai "TBD".
 - `plan/design_*` bila fitur punya desain; dictionary/flow relevan bila PM menyebutnya.
 
 ## Tugas

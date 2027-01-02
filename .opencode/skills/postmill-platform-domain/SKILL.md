@@ -1,16 +1,16 @@
 ---
 name: postmill-platform-domain
-description: Domain produk Postmill — platform scheduling social media + chat ke 45+ channel (kalender workflow, analytics, team, media library), ProviderKernel sole-path + version lifecycle, channel credentials per-org terenkripsi vs env fallback channels-only, tidak ada env AI fallback, Inngest jobs, NotificationService chokepoint, RBAC org 18x5 + billing gate, production-safety untuk system live. Wajib untuk semua agent project postmill; forward SSOT AGENTS.md + ARCHITECTURE.md + agents/*.
+description: Domain produk Postmill — platform scheduling social media + chat ke 45+ channel (kalender workflow, analytics, team, media library), ProviderKernel sole-path + version lifecycle, channel credentials per-org terenkripsi vs env fallback channels-only, tidak ada env AI fallback, Inngest jobs, NotificationService chokepoint, RBAC org 18x5 + billing gate, production-safety untuk system live. Wajib untuk semua agent project postmill; forward SSOT docs/README.md + docs/ARCHITECTURE.md + docs/*.
 ---
 
 # Postmill Platform Domain
 
-SSOT produk: root `AGENTS.md` (entry point + golden rules) + `ARCHITECTURE.md` (layout, request lifecycle, provider kernel, identity/RBAC/sessions) + doc `agents/*` per domain. Skill ini ringkasan operasionalnya — bila bentrok, `AGENTS.md`/`ARCHITECTURE.md`/doc `agents/` menang untuk fakta, skill ini menang untuk checklist kerja agent. **Repo ini in production dengan banyak user**: perubahan data/schema wajib berpikir migration story, utamakan backward-compatible.
+SSOT produk: root `docs/README.md` (entry point + golden rules) + `docs/ARCHITECTURE.md` (layout, request lifecycle, provider kernel, identity/RBAC/sessions) + doc `docs/*` per domain. Skill ini ringkasan operasionalnya — bila bentrok, `docs/README.md`/`docs/ARCHITECTURE.md`/doc `docs/` menang untuk fakta, skill ini menang untuk checklist kerja agent. **Repo ini in production dengan banyak user**: perubahan data/schema wajib berpikir migration story, utamakan backward-compatible.
 
 ## Identitas produk
 
 - **Postmill**: platform open-source AI-native untuk **menjadwalkan postingan social media dan chat ke 45+ channel** — susun di kalender, masuk workflow, publish tepat waktu; plus persisted analytics, team management, media library.
-- Angka load-bearing (jangan drift, sumber `AGENTS.md`): **AI providers 31** (17 direct + 14 hub/gateway, BYOK, **no env fallback**); **channels 45+**; media tools **46**; background jobs **Inngest** (tidak ada poll loop/continueAsNew); notification categories **10** di-hardcode lockstep di 3 tempat (DTO, `DEFAULT_CATEGORY_TOGGLES`, panel FE).
+- Angka load-bearing (jangan drift, sumber `docs/README.md`): **AI providers 31** (17 direct + 14 hub/gateway, BYOK, **no env fallback**); **channels 45+**; media tools **46**; background jobs **Inngest** (tidak ada poll loop/continueAsNew); notification categories **10** di-hardcode lockstep di 3 tempat (DTO, `DEFAULT_CATEGORY_TOGGLES`, panel FE).
 - Prinsip yang tidak boleh dikorbankan: isolasi org (query scoping), secret terenkripsi at rest, kernel satu jalur, chokepoint notifikasi, gate billing/RBAC ortogonal.
 
 ## Identity, RBAC & sessions
@@ -25,16 +25,16 @@ SSOT produk: root `AGENTS.md` (entry point + golden rules) + `ARCHITECTURE.md` (
 - **Channel credentials:** `OrgProviderConfiguration` per-org (terenkripsi) **selalu menang**; fallback OAuth-app env platform bersifat live per-request, tidak pernah dipersist, dan **channels only** — AI/short-link/domain lain **tidak** dapat env fallback. Semua resolusi funnel lewat `IntegrationManager.getClientInformation`. Channel bisa opt-in VPN-region proxy egress (SOCKS5/HTTP-CONNECT only).
 - **AI:** tidak ada `OPENAI_API_KEY` env fallback. Tanpa active provider untuk org ⇒ AI **off** di utility/generator/agent/mcp. Key AI di `AIOrgProviderConfig` terenkripsi.
 - Free stock providers (Unsplash/Pexels/Pixabay/GIPHY/Jamendo/Iconify) sengaja di luar versioning.
-- How-to per domain: `agents/providers/overview.md` → doc domain terkait (di-forward skill `nestjs-backend`).
+- How-to per domain: `docs/ARCHITECTURE.md` → doc domain terkait (di-forward skill `nestjs-backend`).
 
 ## Scheduling, jobs & notifikasi
 
-- Postingan kalender → workflow → publish tepat waktu; eksekusi terjadwal/background via **Inngest** (`agents/jobs.md`). Id idempotency Inngest wajib **event-unique** — id konstan menelan reschedule.
-- Semua notifikasi user-facing (email + in-app/push) hanya lewat **`NotificationService`** chokepoint — feature code DILARANG panggil `EmailService` langsung (`agents/notifications.md`).
+- Postingan kalender → workflow → publish tepat waktu; eksekusi terjadwal/background via **Inngest** (`docs/ARCHITECTURE.md`). Id idempotency Inngest wajib **event-unique** — id konstan menelan reschedule.
+- Semua notifikasi user-facing (email + in-app/push) hanya lewat **`NotificationService`** chokepoint — feature code DILARANG panggil `EmailService` langsung (`docs/ARCHITECTURE.md`).
 
 ## Bahasa layar pengguna (rantai wajib)
 
-Semua teks terlihat pengguna di FE wajib bahasa kerja profesional yang mudah dipahami user Postmill (SSOT `agents/ui-standards.md`): kosakata domain kerja (channel, kalender, jadwal, provider, tim, kampanye) boleh; DILARANG ID mentah (org/post/channel ID), token/secret (termasuk provider API key), path/endpoint internal, kode error, penjelasan engine internal, dan DILARANG me-render pesan error API mentah. Rantai: SA menyerahkan `Teks layar (bahasa pengguna)` → PM mengunci copy di spec/AC → Dev FE memasang (gate grep = 0 pelanggaran terlihat) → QA (E2E) memeriksa copy terlihat di screenshot / tutorial manual (PM tanpa QA) memeriksa oleh human = `PRODUCT_BUG`/`FAIL` bila internal bocor. Dokumen internal (`plan/`, `qa/`, komentar) tetap boleh teknis.
+Semua teks terlihat pengguna di FE wajib bahasa kerja profesional yang mudah dipahami user Postmill (SSOT `docs/ui-standards.md`): kosakata domain kerja (channel, kalender, jadwal, provider, tim, kampanye) boleh; DILARANG ID mentah (org/post/channel ID), token/secret (termasuk provider API key), path/endpoint internal, kode error, penjelasan engine internal, dan DILARANG me-render pesan error API mentah. Rantai: SA menyerahkan `Teks layar (bahasa pengguna)` → PM mengunci copy di spec/AC → Dev FE memasang (gate grep = 0 pelanggaran terlihat) → QA (E2E) memeriksa copy terlihat di screenshot / tutorial manual (PM tanpa QA) memeriksa oleh human = `PRODUCT_BUG`/`FAIL` bila internal bocor. Dokumen internal (`plan/`, `qa/`, komentar) tetap boleh teknis.
 
 ## Production safety — DUA LAPIS
 
@@ -47,5 +47,5 @@ Target ambigu (local/dev/staging/production tak jelas) = STOP klarifikasi. Fail-
 
 ## Invariant yang wajib diwarisi semua spec/agent fitur
 
-- Tidak ada env AI-key fallback; kernel satu jalur; outbound user-influenced hanya `safeFetch` (`SSRF_ALLOWED_PRIVATE_CIDRS` opt-in self-hosted); secret hanya `EncryptionService` (rute per-org vs `fixedEncryption` global tidak tertukar); tidak ada blocking Redis di `ioRedis` bersama; CSRF wajib di route cookie-auth mutating; DTO whitelist menolak field tak dikenal; tidak ada secret/PII di Sentry/log/error storage. Checklist review di skill `web-api-security` (forward `agents/security.md`).
-- Subsystem lama yang sudah dihapus (model/enum legacy di `AGENTS.md` § Removed) DILARANG dibangkitkan.
+- Tidak ada env AI-key fallback; kernel satu jalur; outbound user-influenced hanya `safeFetch` (`SSRF_ALLOWED_PRIVATE_CIDRS` opt-in self-hosted); secret hanya `EncryptionService` (rute per-org vs `fixedEncryption` global tidak tertukar); tidak ada blocking Redis di `ioRedis` bersama; CSRF wajib di route cookie-auth mutating; DTO whitelist menolak field tak dikenal; tidak ada secret/PII di Sentry/log/error storage. Checklist review di skill `web-api-security` (forward `docs/security.md`).
+- Subsystem lama yang sudah dihapus (model/enum legacy di `docs/README.md` § Removed) DILARANG dibangkitkan.

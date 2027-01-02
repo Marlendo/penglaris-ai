@@ -6,14 +6,14 @@ untuk tugasmu sebelum menulis kode** — konvensi di sini mengikat implementasi.
 
 Dokumen utama:
 
-- [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — arsitektur sistem: layout, alur request, identity/RBAC, batas domain.
+- [`./ARCHITECTURE.md`](./ARCHITECTURE.md) — arsitektur sistem: layout, alur request, identity/RBAC, batas domain.
 
 ## Peta tugas → dokumen
 
 | Tugas | Baca |
 |---|---|
 | Pembukaan / invarian keamanan | [`security.md`](./security.md) (indeks ini sebagai titik masuk) |
-| Arsitektur, alur data, batas layanan | [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) |
+| Arsitektur, alur data, batas layanan | [`./ARCHITECTURE.md`](./ARCHITECTURE.md) |
 | Endpoint, layanan, dan layering backend | [`backend.md`](./backend.md) |
 | Perubahan skema database / migrasi | [`database.md`](./database.md) |
 | Autentikasi, enkripsi, outbound HTTP, rahasia | [`security.md`](./security.md) |

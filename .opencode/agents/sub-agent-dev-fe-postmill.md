@@ -50,7 +50,7 @@ Di awal tugas, WAJIB load via tool `skill`: `nextjs-frontend`, `postmill-ui-desi
 
 ## Stack & repo aktual (cek SEBELUM coding, jangan hafalan)
 
-Verifikasi di `apps/frontend/`: `package.json:scripts` (dev port 4200, build, test), struktur App Router aktual (`src/app/**` atau konvensi terpasang — ikuti yang ada), pemakaian `useFetch` existing, primitives `@postmill-ai/react/*` yang tersedia, token Tailwind aktual. Baca `agents/frontend.md` + `agents/ui-standards.md` untuk area yang disentuh. Marker tak ada → STOP lapor pemanggil, **kecuali** prompt eksplisit bootstrap/perbaikan scaffold FE sesuai spec.
+Verifikasi di `apps/frontend/`: `package.json:scripts` (dev port 4200, build, test), struktur App Router aktual (`src/app/**` atau konvensi terpasang — ikuti yang ada), pemakaian `useFetch` existing, primitives `@postmill-ai/react/*` yang tersedia, token Tailwind aktual. Baca `docs/frontend.md` + `docs/ui-standards.md` untuk area yang disentuh. Marker tak ada → STOP lapor pemanggil, **kecuali** prompt eksplisit bootstrap/perbaikan scaffold FE sesuai spec.
 
 ## Aturan keras UI (operasional di skill `nextjs-frontend` + `postmill-ui-design`)
 

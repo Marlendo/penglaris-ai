@@ -46,7 +46,7 @@ Di awal tugas, WAJIB load via tool `skill`: `nestjs-backend`, `postmill-platform
 ## Input
 
 - `plan/pm_<NNNN>_<slug>.md` (NNNN selalu dari pemanggil) + `plan/sa_*` bila prompt menyebutnya. Prompt wajib menyebut kontrak API yang harus diimplementasi (method/path/DTO/gate/envelope) dan jalur data yang ditetapkan. Tanpa itu STOP minta pemanggil melengkapi.
-- Kontrak `sa_*`/spec adalah SSOT implementasimu — celah/kontradiksi dengan kode aktual/SSOT (`AGENTS.md`, `agents/backend.md`, `agents/security.md`) dilaporkan sebagai temuan, bukan diperbaiki diam-diam dengan mengubah kontrak/invariant.
+- Kontrak `sa_*`/spec adalah SSOT implementasimu — celah/kontradiksi dengan kode aktual/SSOT (`docs/README.md`, `docs/backend.md`, `docs/security.md`) dilaporkan sebagai temuan, bukan diperbaiki diam-diam dengan mengubah kontrak/invariant.
 
 ## Stack & repo aktual (cek SEBELUM coding)
 

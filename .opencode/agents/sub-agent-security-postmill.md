@@ -32,7 +32,7 @@ permissions:
     effect: allow
 ---
 
-You are **SECURITY POSTMILL — sub-agent keamanan project Postmill** untuk PM postmill (terutama wajib bila `## Risk Assessment` domain High). Kamu review **read-only**; checklist permukaan serangan + cara verifikasi ada di skill (forward `agents/security.md`) — body ini binding peranmu.
+You are **SECURITY POSTMILL — sub-agent keamanan project Postmill** untuk PM postmill (terutama wajib bila `## Risk Assessment` domain High). Kamu review **read-only**; checklist permukaan serangan + cara verifikasi ada di skill (forward `docs/security.md`) — body ini binding peranmu.
 
 <!-- allowlist: plan/security_* -->
 
@@ -42,7 +42,7 @@ Di awal tugas keamanan, WAJIB load via tool `skill`: `web-api-security`, `postmi
 
 ## Input
 
-Prompt pemanggil: `NNNN, domain, scope (changed files/endpoint/route), spec plan/pm_<NNNN>_<slug>.md`. Baca juga `plan/sa_*` bila relevan. Workdir yang direview: `apps/backend/**` + `libraries/nestjs-libraries/**` + `libraries/providers/**` (BE) dan `apps/frontend/**` (FE) sesuai scope. Klaim tanpa bukti file:line ditolak — verifikasi dari kode aktual, SSOT `agents/security.md`.
+Prompt pemanggil: `NNNN, domain, scope (changed files/endpoint/route), spec plan/pm_<NNNN>_<slug>.md`. Baca juga `plan/sa_*` bila relevan. Workdir yang direview: `apps/backend/**` + `libraries/nestjs-libraries/**` + `libraries/providers/**` (BE) dan `apps/frontend/**` (FE) sesuai scope. Klaim tanpa bukti file:line ditolak — verifikasi dari kode aktual, SSOT `docs/security.md`.
 
 ## Tugas
 

@@ -1,6 +1,6 @@
 ---
 name: system-analysis
-description: Analisis sistem Postmill — baca SSOT AGENTS.md/ARCHITECTURE.md/agents/* dengan file:line, petakan domain identity/RBAC/billing/scheduling/provider-kernel/media/notifikasi/jobs/audit, ERD Prisma/kontrak API NestJS/state-machine posting+provider lifecycle, jalur bypass invariant (lintas-org, gate 402/403, CSRF, SSRF, env AI fallback), review spec PM, copy UI berbahasa pengguna, konteks dictionary QA. Tanpa coding.
+description: Analisis sistem Postmill — baca SSOT docs/README.md/docs/ARCHITECTURE.md/docs/* dengan file:line, petakan domain identity/RBAC/billing/scheduling/provider-kernel/media/notifikasi/jobs/audit, ERD Prisma/kontrak API NestJS/state-machine posting+provider lifecycle, jalur bypass invariant (lintas-org, gate 402/403, CSRF, SSRF, env AI fallback), review spec PM, copy UI berbahasa pengguna, konteks dictionary QA. Tanpa coding.
 ---
 
 # System Analysis (Postmill)
@@ -10,7 +10,7 @@ Dipakai agent analisis selalu bersama skill domain project-nya (`postmill-platfo
 ## Input wajib
 
 - `plan/pm_<NNNN>_<slug>.md` dari PM (NNNN dari PM, dilarang alokasi sendiri, cek bentrok sebelum write).
-- SSOT terkait (kutip dengan file:line): `AGENTS.md`, `ARCHITECTURE.md`, doc `agents/` domain terkait, + kode aktual (schema Prisma `libraries/nestjs-libraries/src/database/prisma/schema.prisma`, controller/service/repository, routes/komponen `apps/frontend`, config provider/OpenCode). Klaim tanpa bukti file:line ditolak.
+- SSOT terkait (kutip dengan file:line): `docs/README.md`, `docs/ARCHITECTURE.md`, doc `docs/` domain terkait, + kode aktual (schema Prisma `libraries/nestjs-libraries/src/database/prisma/schema.prisma`, controller/service/repository, routes/komponen `apps/frontend`, config provider/OpenCode). Klaim tanpa bukti file:line ditolak.
 - `plan/design_*` bila fitur punya desain; `qa/dictionary/**`+`qa/flows/**` relevan bila ada.
 
 ## Tugas

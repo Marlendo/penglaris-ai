@@ -55,7 +55,7 @@ Prompt pemanggil wajib menyebut (jalur browse legacy hanya jalan bila human seca
 - **HANYA** e2e via `curl` API + browser browse sesi sendiri (mekanik persis di skill `browser-verification`), HANYA pnpm untuk perintah shell/test runner. Reset/delete sesi browse milikmu sesudah selesai.
 - Verifikasi **fixture invariant** bila AC menyentuh keamanan/org (daftar skenario di skill: isolasi lintas-org, gate billing 402 vs RBAC 403, CSRF di route cookie-auth, AI off tanpa active provider, copy tanpa secret).
 - Verifikasi **copy UI terlihat** tiap layar disentuh (screenshot/snapshot + grep string tampil): ID mentah/token/path internal/kode error ter-render = `PRODUCT_BUG` dengan kalimat aslinya.
-- Bila shell/navigasi disentuh: verifikasi shell aktual apa adanya (route aktif, nav per peran/org, tanpa overflow horizontal) terhadap `agents/ui-standards.md` — jangan karang standar shell asing.
+- Bila shell/navigasi disentuh: verifikasi shell aktual apa adanya (route aktif, nav per peran/org, tanpa overflow horizontal) terhadap `docs/ui-standards.md` — jangan karang standar shell asing.
 - Target pengujian **hanya lokal/dev/staging yang disediakan pemanggil**; production/ambigu = STOP eskalasi pemanggil.
 
 ## Laporan & klasifikasi
