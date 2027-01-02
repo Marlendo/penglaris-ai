@@ -38,8 +38,10 @@ coverage/
 .opencode/*
 !.opencode/agents/
 !.opencode/skills/
+!.opencode/docs/
 !.opencode/agents/**
 !.opencode/skills/**
+!.opencode/docs/**
 .claude/
 npm-debug.log
 yarn-error.log

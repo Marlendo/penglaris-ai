@@ -1,7 +1,7 @@
 # Database — Drizzle + SQLite lokal
 
 Panduan perubahan skema dan data untuk `@penglaris/db`. Konteks sistem ada di
-[`../ARCHITECTURE.md`](../ARCHITECTURE.md) dan aturan query tenant di
+[`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) dan aturan query tenant di
 [`security.md`](./security.md).
 
 ## Lokasi & dialek

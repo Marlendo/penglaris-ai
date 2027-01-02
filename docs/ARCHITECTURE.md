@@ -2,8 +2,8 @@
 
 Dokumen ini menjelaskan sistem **yang benar-benar berjalan** di stack Bun/Hono/Drizzle.
 Setiap klaim merujuk ke file:line aktual; bila bertentangan dengan `plan/` atau
-artefak lama, kode yang menang. Aturan pengembangan ada di
-[`AGENTS.md`](./AGENTS.md) dan [`agents/README.md`](./agents/README.md).
+artefak lama, kode yang menang. Indeks dokumen pengembangan ada di
+[`.opencode/docs/README.md`](../.opencode/docs/README.md).
 
 ## Layout & workspace
 
@@ -101,7 +101,7 @@ dan `drizzle-orm/bun-sqlite` (`packages/db/src/client.ts:20-29`). Seluruh
 definisi sengaja bebas API `bun:sqlite` agar dapat dipakai ulang oleh
 `drizzle-orm/d1`; `applyMigrations(sqlite)` menjalankan SQL ter-commit dengan
 `PRAGMA foreign_keys = ON` (`packages/db/src/testing/migrate.ts:6-19`).
-Lihat [`agents/database.md`](./agents/database.md).
+Lihat [`database.md`](../.opencode/docs/database.md).
 
 ## Publisher, OAuth & egress
 

@@ -1,9 +1,9 @@
 # Resep backend — `apps/api`
 
 Panduan implementasi untuk Hono + Bun di `apps/api`, bersama `@penglaris/db`
-dan `@penglaris/domain`. Aturan umum ada di [`../AGENTS.md`](../AGENTS.md),
-arsitektur di [`../ARCHITECTURE.md`](../ARCHITECTURE.md), invarian keamanan di
-[`security.md`](./security.md), perubahan skema di [`database.md`](./database.md).
+dan `@penglaris/domain`. Arsitektur ada di [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md),
+invarian keamanan di [`security.md`](./security.md), perubahan skema di
+[`database.md`](./database.md).
 
 ## Layering & struktur
 
@@ -82,7 +82,7 @@ Contoh pola aktual: `routes/organizations.ts:16-60`.
 ## Menambah publisher channel
 
 Hanya channel yang tercantum di
-[`../AGENTS.md`](../AGENTS.md) yang boleh dipasang; sisanya scope-cut permanen.
+[`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) yang boleh dipasang; sisanya scope-cut permanen.
 
 1. Tabel spec host-literal & batas panjang/ukuran di `lib/` (contoh
    `lib/direct-providers.ts:1-32`, `lib/oauth2-providers.ts:77-259`,

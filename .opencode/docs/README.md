@@ -4,17 +4,16 @@ Folder ini adalah **SSOT panduan untuk AI coding agent** yang bekerja di reposit
 Ditulis padat, berbasis path/symbol nyata, dan mengikuti stack sesudah scope-cut. **Baca dokumen
 untuk tugasmu sebelum menulis kode** — konvensi di sini mengikat implementasi.
 
-Root companions:
+Dokumen utama:
 
-- [`AGENTS.md`](../AGENTS.md) — titik masuk: aturan emas, perintah, invarian keamanan. Baca pertama.
-- [`ARCHITECTURE.md`](../ARCHITECTURE.md) — arsitektur sistem: layout, alur request, identity/RBAC, batas domain.
+- [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — arsitektur sistem: layout, alur request, identity/RBAC, batas domain.
 
 ## Peta tugas → dokumen
 
 | Tugas | Baca |
 |---|---|
-| Pembukaan / aturan umum / invarian | [`AGENTS.md`](../AGENTS.md) |
-| Arsitektur, alur data, batas layanan | [`ARCHITECTURE.md`](../ARCHITECTURE.md) |
+| Pembukaan / invarian keamanan | [`security.md`](./security.md) (indeks ini sebagai titik masuk) |
+| Arsitektur, alur data, batas layanan | [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) |
 | Endpoint, layanan, dan layering backend | [`backend.md`](./backend.md) |
 | Perubahan skema database / migrasi | [`database.md`](./database.md) |
 | Autentikasi, enkripsi, outbound HTTP, rahasia | [`security.md`](./security.md) |

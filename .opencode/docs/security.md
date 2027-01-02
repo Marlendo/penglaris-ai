@@ -2,7 +2,7 @@
 
 Daftar invarian **mengikat, fail-closed** untuk stack Bun/Hono/Drizzle. Setiap
 perubahan yang menyentuh auth, rahasia, egress, gate, atau AI wajib
-mempertahankan titik penegakan di bawah. Baca [`../ARCHITECTURE.md`](../ARCHITECTURE.md)
+mempertahankan titik penegakan di bawah. Baca [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md)
 untuk konteks dan [`backend.md`](./backend.md) untuk resep implementasi.
 
 ## Ringkasan invarian → titik penegakan
