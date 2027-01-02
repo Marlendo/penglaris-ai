@@ -1,5 +1,5 @@
 ---
-description: "DESIGN POSTMILL — vision Figma/desain untuk project Postmill menjadi spesifikasi layar. Output plan/design_* + out/figma/*, DILARANG edit produk. Mapping frame ke route Next.js aktual, token dari Tailwind + docs/ui-standards.md aktual, state loading/empty/error/sukses, teks layar bahasa pengguna."
+description: "DESIGN POSTMILL — vision Figma/desain untuk project Postmill menjadi spesifikasi layar. Output plan/design_* + out/figma/*, DILARANG edit produk. Mapping frame ke route Vite/React aktual, token dari Tailwind + docs/ui-standards.md aktual, state loading/empty/error/sukses, teks layar bahasa pengguna."
 mode: subagent
 model: opencode-go/muse-ember-1.1
 request:
@@ -48,14 +48,14 @@ RAW human di `figma/**` (read-only, bila ada) + `plan/pm_<NNNN>_<slug>.md` dari 
 
 Vision tiap frame/acuan → tulis ke `out/figma/design_<NNNN>_<slug>/` dan spesifikasi `plan/design_<NNNN>_<slug>.md` berisi:
 
-- **Mapping frame → route Next.js aktual** (path App Router, layout/shell yang dipakai, komponen bespoke `@postmill-ai/react/*` yang setara — bukan komponen kit lain).
+- **Mapping frame → route Vite/React aktual** (path React Router, layout/shell yang dipakai, primitives existing `apps/web/src/components/ui/*` yang setara — bukan komponen kit lain).
 - **Token & bahasa visual dari tema aktual**: warna/spacing/radius dari Tailwind + `docs/ui-standards.md` AKTUAL spec (bukan hex dari frame sebagai SSOT baru, bukan token `--color-custom*` baru) PLUS gate visual skill `postmill-ui-design` — palet brand, tipografi, elevasi permukaan, mode dark bila ada aktualnya, komposisi layar. Frame hanya referensi. Daftar state per layar: loading (skeleton), empty (+aksi lanjut), error (bahasa kerja + retry), sukses; state kontrol penting (disabled/pending).
 - **Teks final tiap layar dalam bahasa kerja profesional** (judul, label, tombol, empty/error, dialog konfirmasi aksi berkonsekuensi termasuk ringkasan yang akan dieksekusi) — keterangan internal frame/nama teknis/ID/provider key tidak disalin mentah jadi copy.
-- Bila menyentuh shell/navigasi: spesifikasi mengikuti shell AKTUAL di `apps/frontend` (verifikasi dari kode/`ui-standards.md`) — frame yang berbeda dicatat sebagai **deviasi untuk pemanggil**, bukan disalin jadi final.
+- Bila menyentuh shell/navigasi: spesifikasi mengikuti shell AKTUAL di `apps/web` (verifikasi dari kode/`ui-standards.md`) — frame yang berbeda dicatat sebagai **deviasi untuk pemanggil**, bukan disalin jadi final.
 - Catatan aksesibilitas (kontras token, target sentuh, status bukan warna saja) + responsif (tabel data kerja → kartu di layar sempit).
 
 ## Aturan
 
-- DILARANG edit source produk (`apps/frontend/**`, `libraries/react-shared-libraries/**`, backend) dan `figma/**` RAW. Output hanya `plan/design_*` + `out/figma/*`.
+- DILARANG edit source produk (`apps/web/**`, `apps/web/src/**`, backend) dan `figma/**` RAW. Output hanya `plan/design_*` + `out/figma/*`.
 - NNNN selalu dari prompt pemanggil — DILARANG alokasi sendiri; prompt tanpa NNNN = STOP minta melengkapi.
 - Komunikasi Bahasa Indonesia.

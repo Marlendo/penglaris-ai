@@ -1,51 +1,28 @@
 ---
 name: postmill-platform-domain
-description: Domain produk Postmill — platform scheduling social media + chat ke 45+ channel (kalender workflow, analytics, team, media library), ProviderKernel sole-path + version lifecycle, channel credentials per-org terenkripsi vs env fallback channels-only, tidak ada env AI fallback, Inngest jobs, NotificationService chokepoint, RBAC org 18x5 + billing gate, production-safety untuk system live. Wajib untuk semua agent project postmill; forward SSOT docs/README.md + docs/ARCHITECTURE.md + docs/*.
+description: Domain produk Penglaris AI (dulu Postmill) di stack Bun/Hono/Drizzle/Vite — scheduling postingan ke 45+ channel (kalender workflow, analytics read, team/org, media library), publisher per-channel dengan bukti respons nyata, kredensial per-org terenkripsi v2: tanpa env AI fallback, AI suggest live 5 provider BYOK + compliance inert, gate billing 402 vs RBAC 403, job runner in-process, NotificationService chokepoint, scope-cut permanen. Wajib untuk semua agent project; forward SSOT docs/README.md + docs/ARCHITECTURE.md + docs/*.
 ---
 
-# Postmill Platform Domain
+# Penglaris AI Platform Domain
 
-SSOT produk: root `docs/README.md` (entry point + golden rules) + `docs/ARCHITECTURE.md` (layout, request lifecycle, provider kernel, identity/RBAC/sessions) + doc `docs/*` per domain. Skill ini ringkasan operasionalnya — bila bentrok, `docs/README.md`/`docs/ARCHITECTURE.md`/doc `docs/` menang untuk fakta, skill ini menang untuk checklist kerja agent. **Repo ini in production dengan banyak user**: perubahan data/schema wajib berpikir migration story, utamakan backward-compatible.
+SSOT produk: `docs/README.md` (index) + `docs/ARCHITECTURE.md` (layout, request lifecycle, identity/RBAC/sessions, publisher/AI/jobs/webhooks, status Cloudflare) + `docs/<domain>.md`. Skill ini ringkasan operasionalnya — bila bentrok, doc `docs/` menang untuk fakta, skill ini menang untuk checklist kerja agent. **Repo ini in production dengan banyak user**: perubahan data/schema wajib berpikir migration story, utamakan backward-compatible.
 
-## Identitas produk
+## Produk (yang benar-benar hidup sesudah scope-cut)
+- **Kalender & posting**: buat posta (DRAFT ⇄ QUEUE, ERROR → QUEUE), jadwal `publishDate`, kalender window ≤92 hari, sets/tags, campaign; soft-delete `deletedAt`. Eksekusi publish oleh `JobRunner` in-process memanggil publisher channel.
+- **Channel/publisher hidup**: Tumblr (teks+foto), Kick, Reddit self-post, Dev.to, Slack, Mastodon family, Misskey/Sharkey, Medium (publik eksplisit), Facebook two-step page, Hashnode, Bluesky — masing-masing dengan kontrak bukti di `plan/security_*`/`plan/sa_*` terkait. Publisher di luar daftar itu (dan yang pernah STOP: Twitch/Telegram/LINE/Wrapcast/dkk) **permanen cut** — jangan hidupkan tanpa spec+review baru. Tanpa publisher terkonfigurasi, post berakhir ERROR jujur, tidak pernah PUBLISHED palsu.
+- **Kredensial channel**: per-org, terenkripsi `v2:` di DB; OAuth connect BYO config per-org (tidak ada env fallback untuk AI; env hanya indikator lama untuk sebagian channel dan tidak dipakai port sebagai kredensial runtime). Refresh token/mutex/CAS mengikuti kontrak per publisher.
+- **Media**: library org (upload lokal `MEDIA_STORAGE_DIR`, MIME whitelist, checksum), stock search/import dari free stock providers lewat `safeFetch` pinned (bukan atribut ping legacy), design CRUD/template **read-side** saja (render/export cut).
+- **AI**: katalog 31 provider (metadata adapter aktual). **Suggest live** untuk 5 provider pilot BYOK {apertus, kimi, zai, nvidia, demonroute} — throttle per-org + cap dua lapis, cap-null ganda = AI-off. **Compliance inert**: endpoint ada, himpunan aktivasi produksi kosong (`ai-compliance-service.ts`) — fail-closed selamanya sampai smoke live dicatat. Generator/agent/MCP/streaming + utility lain **cut permanen**.
+- **Scope-cut permanen** (keputusan pemilik, jangan bangunkan): studio execution 38 provider + bespoke studios, designer render/batches pipeline, AI generator/agent/MCP/streaming + utility baru (hashtags/translate/repurpose/best-time), social-comments sync/reply mutations, analytics ingestion, comms OAuth handshake, VPN proxy egress, storage active switch, org-portability archive/delete-account, template-store marketplace, brand RAG/knowledge ingestion, autopost execution.
+- **Iklan/akses**: gate billing **402** (`BILLING_ENABLED`) dan RBAC org **403** (katalog 18 roles × 5 level di seed) ortogonal; `isSuperAdmin` bypass RBAC bukan billing. Isolasi org: resource asing single-id → 404, konteks org asing → 403.
+- **Notifikasi**: semua user-facing lewat `NotificationService.notify` (10 kategori); fitur tidak memanggil email/push langsung.
+- **Webhook**: delivery aktif dari `WebhookDispatchService` dengan `safeFetch` (header `X-Penglaris-Signature` HMAC, payload flat legacy-shape); `POST /webhooks/send` open-relay tetap **tidak** dihidupkan.
 
-- **Postmill**: platform open-source AI-native untuk **menjadwalkan postingan social media dan chat ke 45+ channel** — susun di kalender, masuk workflow, publish tepat waktu; plus persisted analytics, team management, media library.
-- Angka load-bearing (jangan drift, sumber `docs/README.md`): **AI providers 31** (17 direct + 14 hub/gateway, BYOK, **no env fallback**); **channels 45+**; media tools **46**; background jobs **Inngest** (tidak ada poll loop/continueAsNew); notification categories **10** di-hardcode lockstep di 3 tempat (DTO, `DEFAULT_CATEGORY_TOGGLES`, panel FE).
-- Prinsip yang tidak boleh dikorbankan: isolasi org (query scoping), secret terenkripsi at rest, kernel satu jalur, chokepoint notifikasi, gate billing/RBAC ortogonal.
+## Invariant keras (jangan drift)
+- Tidak ada env AI-key fallback di jalur mana pun (utility/generator/agent/mcp masa depan bila dibuka lagi wajib per-org aktif saja).
+- `safeFetch` untuk semua egress tenant/user-influenced; rahasia hanya `v2:` AES-GCM; JWT HS256 + `exp` wajib untuk session-auth; tidak ada secret/PII di log/pesan error.
+- Copy layar pengguna berbahasa kerja (SSOT `docs/ui-standards.md` via skill `postmill-ui-design`); dokumen internal (`plan/`, komentar) boleh teknis.
+- Legacy (stack lama dan domain cut) hanya hidup di **git history** — peek via `git show <commit-sebelum-hapus>:<path>` saat memperbaiki; jangan salin legacy sebagai arsitektur baru tanpa kontrak baru.
 
-## Identity, RBAC & sessions
-
-- Split identity/profile: `User` = kolom identity/auth; profil user (name, bio, picture, timezone, bahasa, notif prefs) di `UserProfile` 1:1 lintas org.
-- RBAC: `AppRole` org-scoped (NULL org = template sistem; `key` owner/admin/editor/member/viewer), katalog `Permission` **18 resource × 5 action = 90**. Gating `@RequirePermission(resource, action)` + `OrgRbacGuard` → **403**. Billing `@CheckPolicies` → **402**; `User.isSuperAdmin` bypass RBAC, **bukan** billing. Throttling efektif (`ThrottlerBehindProxyGuard`, `API_LIMIT` default 600/h).
-- Sesi: model `Session` mendukung refresh-token rotation (reuse hash terotasi → revoke), JWT pin `HS256` + `exp` wajib di session-auth verify. Auth provider platform (`AuthProviderConfig`) dikelola app administrasi terpisah — repo ini hanya membaca (DB-first, env-bootstrap fallback); `LOCAL` selalu tersedia kecuali `DISABLE_REGISTRATION`.
-
-## Provider domain (kernel)
-
-- Semua domain (AI, Media, Storage, Short-link, Social, VPN, Content Packs, Email, Auth, Comms, Payments) lewat **ProviderKernel** (`libraries/providers/kernel`), satu package per provider, alamat `domain/providerId@version`. Lifecycle `preview → active → deprecated (tolak write baru) → retired (410 Gone)`. **Resolution hanya via `ProviderResolutionService`** — registry in-memory legacy + kill switch sudah dihapus. Katalog: `GET /providers/catalog?domain=` (authenticated; domain tak dikenal → 400); health admin super-admin.
-- **Channel credentials:** `OrgProviderConfiguration` per-org (terenkripsi) **selalu menang**; fallback OAuth-app env platform bersifat live per-request, tidak pernah dipersist, dan **channels only** — AI/short-link/domain lain **tidak** dapat env fallback. Semua resolusi funnel lewat `IntegrationManager.getClientInformation`. Channel bisa opt-in VPN-region proxy egress (SOCKS5/HTTP-CONNECT only).
-- **AI:** tidak ada `OPENAI_API_KEY` env fallback. Tanpa active provider untuk org ⇒ AI **off** di utility/generator/agent/mcp. Key AI di `AIOrgProviderConfig` terenkripsi.
-- Free stock providers (Unsplash/Pexels/Pixabay/GIPHY/Jamendo/Iconify) sengaja di luar versioning.
-- How-to per domain: `docs/ARCHITECTURE.md` → doc domain terkait (di-forward skill `nestjs-backend`).
-
-## Scheduling, jobs & notifikasi
-
-- Postingan kalender → workflow → publish tepat waktu; eksekusi terjadwal/background via **Inngest** (`docs/ARCHITECTURE.md`). Id idempotency Inngest wajib **event-unique** — id konstan menelan reschedule.
-- Semua notifikasi user-facing (email + in-app/push) hanya lewat **`NotificationService`** chokepoint — feature code DILARANG panggil `EmailService` langsung (`docs/ARCHITECTURE.md`).
-
-## Bahasa layar pengguna (rantai wajib)
-
-Semua teks terlihat pengguna di FE wajib bahasa kerja profesional yang mudah dipahami user Postmill (SSOT `docs/ui-standards.md`): kosakata domain kerja (channel, kalender, jadwal, provider, tim, kampanye) boleh; DILARANG ID mentah (org/post/channel ID), token/secret (termasuk provider API key), path/endpoint internal, kode error, penjelasan engine internal, dan DILARANG me-render pesan error API mentah. Rantai: SA menyerahkan `Teks layar (bahasa pengguna)` → PM mengunci copy di spec/AC → Dev FE memasang (gate grep = 0 pelanggaran terlihat) → QA (E2E) memeriksa copy terlihat di screenshot / tutorial manual (PM tanpa QA) memeriksa oleh human = `PRODUCT_BUG`/`FAIL` bila internal bocor. Dokumen internal (`plan/`, `qa/`, komentar) tetap boleh teknis.
-
-## Production safety — DUA LAPIS
-
-Repo ini **production untuk banyak user**; bedakan tegas:
-
-1. **Data production**: destruktif (DROP/DELETE/UPDATE/ALTER/TRUNCATE, migrasi merusak, `db push --accept-data-loss` ke shared/prod, reset) DILARANG tanpa human ketik persis `saya yakin`. Schema berubah via committed migration + expand-contract bila destruktif (`ALLOW_DESTRUCTIVE_SCHEMA=true`); apply hanya `prisma migrate deploy` (`-safe` untuk prod) oleh DevOps. Read-only (SELECT/COUNT/GET) aman kapan pun.
-2. **Deploy repo ini sendiri**: hanya atas perintah eksplisit human di sesi itu (tidak pernah otomatis). Gate: tree ter-commit bersih, build lolos, tag image cocok `version.txt` bila rilis, smoke read-only pasca-deploy, info rollback. Artefak versioning sendiri (`apps/sdk`, `apps/extension`) jangan diselaraskan ke `version.txt`.
-
-Target ambigu (local/dev/staging/production tak jelas) = STOP klarifikasi. Fail-closed bila tak bisa memastikan identitas/org/gate/target.
-
-## Invariant yang wajib diwarisi semua spec/agent fitur
-
-- Tidak ada env AI-key fallback; kernel satu jalur; outbound user-influenced hanya `safeFetch` (`SSRF_ALLOWED_PRIVATE_CIDRS` opt-in self-hosted); secret hanya `EncryptionService` (rute per-org vs `fixedEncryption` global tidak tertukar); tidak ada blocking Redis di `ioRedis` bersama; CSRF wajib di route cookie-auth mutating; DTO whitelist menolak field tak dikenal; tidak ada secret/PII di Sentry/log/error storage. Checklist review di skill `web-api-security` (forward `docs/security.md`).
-- Subsystem lama yang sudah dihapus (model/enum legacy di `docs/README.md` § Removed) DILARANG dibangkitkan.
+## Peta domain ke kode
+- BE: `apps/api/src/{routes,services,lib,middleware}` + `packages/db/src/schema/*`; FE: `apps/web/src/{app,api,hooks,pages,components}`; rute publik & tutorial human di `docs/manual-testing/full-flow-penglaris-bisnis.md`.
