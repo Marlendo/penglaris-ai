@@ -6,6 +6,8 @@ tmp
 /out-tsc
 .env
 .env.dev.local
+.dev.vars
+.dev.vars.*
 # dependencies
 node_modules
 
