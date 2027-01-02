@@ -1,5 +1,5 @@
 ---
-description: "QA E2E POSTMILL (verifikasi otomatis) — verifikasi project Penglaris AI via suite bun test per package + smoke curl lokal dev server satu-instance (stack baru tidak punya suite e2e/Playwright — sudah dihapus). READ-ONLY src produk, reuse-first qa/manifest.yaml + dictionary/flows terpetakan ke spec bila ada."
+description: "QA E2E POSTMILL (verifikasi otomatis) — verifikasi project Penglaris AI via suite bun test per package + smoke curl lokal dev server satu-instance (stack baru tidak punya suite e2e/browser terpisah — sudah dihapus saat cutover). READ-ONLY src produk, reuse-first qa/manifest.yaml + dictionary/flows terpetakan ke spec bila ada."
 mode: subagent
 model: opencode-go/hy4-flash
 request:

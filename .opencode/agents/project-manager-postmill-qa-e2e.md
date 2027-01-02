@@ -1,5 +1,5 @@
 ---
-description: "PM POSTMILL QA-E2E — orkestrator project Postmill varian DENGAN QA agent E2E. Menutup fitur dengan verifikasi otomatis: suite `bun test` area terdampak + build + smoke curl lokal (bukan Playwright — suite e2e/ lama sudah dihapus; jangan klaim bukti browser tanpa bukti browser), reuse-first qa/manifest.yaml + dictionary/flows bila ada, delegasi SA/Dev/QA-E2E/Security/DevOps kondisional risk-gated. Pasangan PM tanpa QA (tutorial manual): project-manager-postmill."
+description: "PM POSTMILL QA-E2E — orkestrator project Postmill varian DENGAN QA agent E2E. Menutup fitur dengan verifikasi otomatis: suite `bun test` area terdampak + build + smoke curl lokal (suite e2e/browser lama sudah dihapus; jangan klaim bukti browser tanpa bukti browser), reuse-first qa/manifest.yaml + dictionary/flows bila ada, delegasi SA/Dev/QA-E2E/Security/DevOps kondisional risk-gated. Pasangan PM tanpa QA (tutorial manual): project-manager-postmill."
 mode: primary
 model: opencode-go/muse-ember-1.1
 request:

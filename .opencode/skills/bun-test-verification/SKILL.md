@@ -1,6 +1,6 @@
 ---
 name: bun-test-verification
-description: Verifikasi otomatis Penglaris AI stack baru — suite bun test per package (apps/api, apps/web, packages/db) via script root/per-cwd aktual, build tsc/vite/bun, smoke curl lokal terikat dev server satu-instance, reuse-first qa/manifest.yaml bila ada, evidence terstruktur. Untuk varian PM dengan verifikasi otomatis; READ-ONLY source produk. Tidak ada Playwright/e2e suite di stack baru (sudah dihapus).
+description: Verifikasi otomatis Penglaris AI stack baru — suite bun test per package (apps/api, apps/web, packages/db) via script root/per-cwd aktual, build tsc/vite/bun, smoke curl lokal terikat dev server satu-instance, reuse-first qa/manifest.yaml bila ada, evidence terstruktur. Untuk varian PM dengan verifikasi otomatis; READ-ONLY source produk. Tidak ada suite e2e/browser terpisah di stack baru (sudah dihapus saat cutover).
 ---
 
 # Bun Test Verification (Penglaris AI)
